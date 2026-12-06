@@ -60,7 +60,7 @@ export class DatabaseSeeder extends Seeder {
     }
 }
 
-async function seedMembers(em: EntityManager, password: string): Promise<MemberEntity[]> {
+const seedMembers = async (em: EntityManager, password: string): Promise<MemberEntity[]> => {
     const members: MemberEntity[] = [];
     const passwords = new PasswordService(new ConfigService<EnvConfig, true>(), new PasswordKdfAdmission());
     for (const definition of demoMembers) {
@@ -79,9 +79,9 @@ async function seedMembers(em: EntityManager, password: string): Promise<MemberE
     }
     await em.flush();
     return members;
-}
+};
 
-async function seedCategories(em: EntityManager): Promise<CategoryEntity> {
+const seedCategories = async (em: EntityManager): Promise<CategoryEntity> => {
     let root = await em.findOne(CategoryEntity, { slug: 'electronics' }, { connectionType: 'write' });
     if (!root) {
         root = Object.assign(new CategoryEntity(), {
@@ -110,9 +110,9 @@ async function seedCategories(em: EntityManager): Promise<CategoryEntity> {
         await em.flush();
     }
     return keyboards;
-}
+};
 
-async function seedCatalog(em: EntityManager, seller: JwtPayload, category: CategoryEntity): Promise<void> {
+const seedCatalog = async (em: EntityManager, seller: JwtPayload, category: CategoryEntity): Promise<void> => {
     const service = new ProductCommandService(em, catalogSearchWriteEffects);
     let product = await em.findOne(ProductEntity, { slug: DEMO_PRODUCT_SLUG }, { connectionType: 'write' });
     if (!product) {
@@ -150,7 +150,7 @@ async function seedCatalog(em: EntityManager, seller: JwtPayload, category: Cate
             reason: 'DEMO_SEED_ACTIVATE',
         });
     }
-}
+};
 
 const demoOptions = [
     {
@@ -200,13 +200,13 @@ const demoItems = [
     },
 ] as const;
 
-async function requireSeedProduct(em: EntityManager, productId: bigint): Promise<ProductEntity> {
+const requireSeedProduct = async (em: EntityManager, productId: bigint): Promise<ProductEntity> => {
     const product = await em.findOne(ProductEntity, { id: productId }, { connectionType: 'write', refresh: true });
     if (!product) throw new Error(`Seed product ${productId} is unavailable after creation`);
     return product;
-}
+};
 
-async function seedInventory(em: EntityManager, seller: JwtPayload): Promise<void> {
+const seedInventory = async (em: EntityManager, seller: JwtPayload): Promise<void> => {
     if (seller.role !== MemberRole.SELLER) throw new Error('Demo inventory seed requires the seller actor');
 
     // InventoryService.adjust는 @Transactional()로 주입된 EntityManager의 transaction context를 따른다.
@@ -244,16 +244,16 @@ async function seedInventory(em: EntityManager, seller: JwtPayload): Promise<voi
             });
         }
     });
-}
+};
 
-function requireMember(members: readonly MemberEntity[], role: MemberRole): MemberEntity {
+const requireMember = (members: readonly MemberEntity[], role: MemberRole): MemberEntity => {
     const member = members.find((candidate) => candidate.role === role);
     if (!member) throw new Error(`Demo seed member with role ${role} is unavailable`);
     return member;
-}
+};
 
-function requireSeedEnvironment(name: 'DEMO_SEED_PASSWORD'): string {
+const requireSeedEnvironment = (name: 'DEMO_SEED_PASSWORD'): string => {
     const value = process.env[name];
     if (!value || value.length < 8) throw new Error(`${name} must contain at least eight characters`);
     return value;
-}
+};

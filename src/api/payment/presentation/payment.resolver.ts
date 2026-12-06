@@ -90,8 +90,6 @@ export class PaymentResolver {
     @Mutation(() => PaymentWebhookPayload)
     @UseGuards(AdminGuard)
     async failPaymentWebhook(@Args('input') input: FailPaymentWebhookInput): Promise<PaymentWebhookPayload> {
-        return toPaymentWebhookPayload(
-            await this.webhookService.failWebhook(input.provider, input.providerEventId, input.errorMessage)
-        );
+        return toPaymentWebhookPayload(await this.webhookService.failWebhook(input));
     }
 }

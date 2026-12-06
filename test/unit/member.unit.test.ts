@@ -8,7 +8,7 @@ import { PasswordService } from '~/api/member/application/password.service.js';
 import { EnvConfig } from '~/global/config/env/env.config.js';
 
 describe('PasswordService', () => {
-    it('shares one KDF slot between password creation and login verification', async () => {
+    it('비밀번호 생성과 로그인 검증이 KDF 슬롯 하나를 함께 쓴다', async () => {
         const admission = new PasswordKdfAdmission();
         const passwordService = createPasswordService(admission);
         const loginPasswordService = createPasswordService(admission);
@@ -21,7 +21,7 @@ describe('PasswordService', () => {
         });
     });
 
-    it('stores a versioned scrypt hash with a unique salt and verifies it', async () => {
+    it('버전이 붙은 scrypt 해시를 고유한 salt로 저장하고 검증한다', async () => {
         const passwordService = createPasswordService();
         const firstHash = await passwordService.hash('password');
         const secondHash = await passwordService.hash('password');
@@ -38,7 +38,7 @@ describe('PasswordService', () => {
         });
     }, 30_000);
 
-    it('accepts a valid legacy HMAC only so the caller can upgrade it', async () => {
+    it('유효한 레거시 HMAC은 호출자가 업그레이드하도록 하는 용도로만 허용한다', async () => {
         const passwordService = createPasswordService();
         const legacyHash = createHmac('sha256', 'legacy-secret').update('password').digest('base64');
 
@@ -52,7 +52,7 @@ describe('PasswordService', () => {
         });
     });
 
-    it('accepts the supported historical scrypt policy and requests a rehash', async () => {
+    it('지원하는 이전 scrypt 정책의 해시는 허용하고 재해시를 요청한다', async () => {
         const passwordService = createPasswordService();
         const historicalHash = await hashWithHistoricalPolicy('password');
 
@@ -66,7 +66,7 @@ describe('PasswordService', () => {
         });
     });
 
-    it('rejects malformed and unsupported scrypt hashes without treating them as legacy HMAC', async () => {
+    it('형식이 잘못되었거나 지원하지 않는 scrypt 해시는 레거시 HMAC으로 취급하지 않고 거부한다', async () => {
         const passwordService = createPasswordService();
 
         await expect(passwordService.verify('password', 'scrypt-v1$1048576$8$1$bad$hash')).resolves.toEqual({
@@ -84,12 +84,12 @@ describe('PasswordService', () => {
     });
 });
 
-function createPasswordService(admission = new PasswordKdfAdmission()): PasswordService {
+const createPasswordService = (admission = new PasswordKdfAdmission()): PasswordService => {
     const config = { get: () => 'legacy-secret' } as unknown as ConfigService<EnvConfig, true>;
     return new PasswordService(config, admission);
-}
+};
 
-async function hashWithHistoricalPolicy(password: string): Promise<string> {
+const hashWithHistoricalPolicy = async (password: string): Promise<string> => {
     const salt = randomBytes(16);
     const derivedKey = await new Promise<Buffer>((resolve, reject) => {
         scrypt(password, salt, 32, { N: 1 << 16, r: 8, p: 1, maxmem: 256 * 1024 * 1024 }, (error, result) => {
@@ -102,4 +102,4 @@ async function hashWithHistoricalPolicy(password: string): Promise<string> {
     });
 
     return ['scrypt-v1', 1 << 16, 8, 1, salt.toString('base64url'), derivedKey.toString('base64url')].join('$');
-}
+};

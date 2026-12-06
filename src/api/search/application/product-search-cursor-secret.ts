@@ -4,7 +4,7 @@ interface SearchCursorSecretConfig {
     get<T = unknown>(propertyPath: string): T | undefined;
 }
 
-export function resolveProductSearchCursorSecret(config: SearchCursorSecretConfig): string {
+export const resolveProductSearchCursorSecret = (config: SearchCursorSecretConfig): string => {
     const enabled = config.get<unknown>('OPENSEARCH_ENABLED');
     const secret = config.get<unknown>('OPENSEARCH_CURSOR_SECRET') ?? config.get<unknown>('SECRET');
     if (typeof secret === 'string' && secret.length >= 32) return secret;
@@ -15,4 +15,4 @@ export function resolveProductSearchCursorSecret(config: SearchCursorSecretConfi
     }
     if (typeof secret === 'string' && secret.length > 0) return secret;
     return 'search-disabled';
-}
+};

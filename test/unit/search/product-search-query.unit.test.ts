@@ -14,8 +14,8 @@ import {
 } from '~/api/search/domain/product-search.query.js';
 import { buildOpenSearchProductRequest } from '~/api/search/infrastructure/product-search-query.compiler.js';
 
-describe('Product search query contract', () => {
-    it('canonicalizes whitespace, decimals and option order before fingerprinting', () => {
+describe('상품 검색 쿼리 계약', () => {
+    it('fingerprint를 만들기 전에 공백, 소수, option 순서를 정규화한다', () => {
         const first = canonicalizeProductSearchInput({
             query: '  무선   키보드 ',
             minPrice: '1.2',
@@ -40,7 +40,7 @@ describe('Product search query contract', () => {
         expect(fingerprintProductSearchInput(first)).toBe(fingerprintProductSearchInput(second));
     });
 
-    it('rejects invalid semantic input', () => {
+    it('의미상 잘못된 입력을 거부한다', () => {
         expect(() => canonicalizeProductSearchInput({ minPrice: '2', maxPrice: '1' })).toThrow(
             expect.objectContaining({ code: 'INVALID_SEARCH_INPUT' })
         );
@@ -54,7 +54,7 @@ describe('Product search query contract', () => {
         ).toThrow('Duplicate optionCode');
     });
 
-    it.each(['SKU/BLACK', '한글-001', 'SKU BLACK'])('searches SKU %s accepted by catalog writes', (sku) => {
+    it.each(['SKU/BLACK', '한글-001', 'SKU BLACK'])('카탈로그 쓰기가 허용하는 SKU를 검색한다 (%s)', (sku) => {
         const graph = CatalogGraph.fromInput({
             options: [],
             items: [
@@ -74,13 +74,13 @@ describe('Product search query contract', () => {
         expect(canonicalizeProductSearchInput({ sku: ` ${sku} ` }).sku).toBe(graph.items[0].sku);
     });
 
-    it('rejects blank, oversized and non-string SKU search input', () => {
+    it('공백이거나 너무 길거나 문자열이 아닌 SKU 검색 입력을 거부한다', () => {
         for (const sku of [' ', 'x'.repeat(256), 1 as unknown as string]) {
             expect(() => canonicalizeProductSearchInput({ sku })).toThrow(ProductSearchInputError);
         }
     });
 
-    it('keeps price and option constraints inside one nested item query and sort', () => {
+    it('가격과 option 조건을 하나의 nested item 쿼리와 정렬 안에 유지한다', () => {
         const input = canonicalizeProductSearchInput({
             categorySlug: 'keyboards',
             minPrice: '10',
@@ -100,8 +100,14 @@ describe('Product search query contract', () => {
         expect(serialized).toContain('"mode":"min"');
     });
 
-    it('signs cursors, rejects tampering and enforces expiry and fingerprints', () => {
-        const cursor = encodeSearchCursor('pit-1', [1.5, '2'], 'fingerprint', 'secret', 1_000);
+    it('cursor를 서명하고 변조를 거부하며 만료와 fingerprint를 강제한다', () => {
+        const cursor = encodeSearchCursor({
+            sessionId: 'pit-1',
+            sortValues: [1.5, '2'],
+            fingerprint: 'fingerprint',
+            secret: 'secret',
+            now: 1_000,
+        });
         const decoded = decodeSearchCursor(cursor, 'secret', 2_000);
         expect(decoded).toEqual({ sessionId: 'pit-1', sortValues: [1.5, '2'], fingerprint: 'fingerprint' });
         expect(() => decodeSearchCursor(`${cursor}x`, 'secret', 2_000)).toThrow(

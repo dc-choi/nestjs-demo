@@ -25,7 +25,7 @@ import { OrderEntity } from '~/api/order/domain/entity/order.entity.js';
 const NOW = new Date('2026-09-04T00:00:00.000Z');
 const EXPIRES_AT = new Date('2026-09-04T00:15:00.000Z');
 
-describe('inventory lifecycle', () => {
+describe('재고 lifecycle', () => {
     it('주문 배치 시 조건부 차감, 예약, 불변 원장을 함께 만든다', async () => {
         const item = createItem(5);
         const orderItem = createOrderItem(item, 2);
@@ -33,10 +33,7 @@ describe('inventory lifecycle', () => {
         const { service, refresh } = createService(item, { persist });
 
         const result = await service.reserveForPlacement(
-            orderItem,
-            EXPIRES_AT,
-            'order:one:line:0:reserve',
-            'order-one',
+            { orderItem, expiresAt: EXPIRES_AT, idempotencyKey: 'order:one:line:0:reserve', orderNumber: 'order-one' },
             NOW
         );
 
@@ -71,7 +68,15 @@ describe('inventory lifecycle', () => {
         const { service } = createService(item, { persist });
 
         await expect(
-            service.reserveForPlacement(orderItem, EXPIRES_AT, 'order:one:line:0:reserve', 'order-one', NOW)
+            service.reserveForPlacement(
+                {
+                    orderItem,
+                    expiresAt: EXPIRES_AT,
+                    idempotencyKey: 'order:one:line:0:reserve',
+                    orderNumber: 'order-one',
+                },
+                NOW
+            )
         ).rejects.toBeInstanceOf(BadRequestException);
 
         expect(item.stock).toBe(1);
@@ -87,12 +92,14 @@ describe('inventory lifecycle', () => {
         const second = createOrderItem(item, 3);
 
         const results = await service.reserveForPlacementBatch(
-            [
-                { orderItem: first, idempotencyKey: 'reserve-line-1' },
-                { orderItem: second, idempotencyKey: 'reserve-line-2' },
-            ],
-            EXPIRES_AT,
-            'order-duplicate-lines',
+            {
+                lines: [
+                    { orderItem: first, idempotencyKey: 'reserve-line-1' },
+                    { orderItem: second, idempotencyKey: 'reserve-line-2' },
+                ],
+                expiresAt: EXPIRES_AT,
+                orderNumber: 'order-duplicate-lines',
+            },
             NOW
         );
 
@@ -109,12 +116,14 @@ describe('inventory lifecycle', () => {
 
         await expect(
             service.reserveForPlacementBatch(
-                [
-                    { orderItem: createOrderItem(item, 2), idempotencyKey: 'reserve-over-line-1' },
-                    { orderItem: createOrderItem(item, 3), idempotencyKey: 'reserve-over-line-2' },
-                ],
-                EXPIRES_AT,
-                'order-over-stock',
+                {
+                    lines: [
+                        { orderItem: createOrderItem(item, 2), idempotencyKey: 'reserve-over-line-1' },
+                        { orderItem: createOrderItem(item, 3), idempotencyKey: 'reserve-over-line-2' },
+                    ],
+                    expiresAt: EXPIRES_AT,
+                    orderNumber: 'order-over-stock',
+                },
                 NOW
             )
         ).rejects.toBeInstanceOf(BadRequestException);
@@ -165,10 +174,18 @@ describe('inventory lifecycle', () => {
         reservation.orderItem.order.status = OrderStatus.CANCELLED;
 
         const first = await RequestContext.create(persistence.requestContextSource, () =>
-            persistence.service.release({ memberId: 1n, role: 'ADMIN' }, reservation.id, 'release-1', NOW)
+            persistence.service.release(
+                { memberId: 1n, role: 'ADMIN' },
+                { reservationId: reservation.id, idempotencyKey: 'release-1' },
+                NOW
+            )
         );
         const replay = await RequestContext.create(persistence.requestContextSource, () =>
-            persistence.service.release({ memberId: 1n, role: 'ADMIN' }, reservation.id, 'release-1', NOW)
+            persistence.service.release(
+                { memberId: 1n, role: 'ADMIN' },
+                { reservationId: reservation.id, idempotencyKey: 'release-1' },
+                NOW
+            )
         );
 
         expect(replay.movement).toBe(first.movement);
@@ -292,7 +309,15 @@ describe('inventory lifecycle', () => {
         );
 
         await expect(
-            service.reserveForPlacement(reservation.orderItem, EXPIRES_AT, 'without-transaction', 'order', NOW)
+            service.reserveForPlacement(
+                {
+                    orderItem: reservation.orderItem,
+                    expiresAt: EXPIRES_AT,
+                    idempotencyKey: 'without-transaction',
+                    orderNumber: 'order',
+                },
+                NOW
+            )
         ).rejects.toThrow('caller transaction');
         expect(() => service.consumeForPayment(reservation, NOW)).toThrow('caller transaction');
         await expect(service.releaseForCancellation(reservation, 'without-transaction', NOW)).rejects.toThrow(
@@ -464,7 +489,11 @@ describe('inventory lifecycle', () => {
 
         await expect(
             RequestContext.create(restoration.requestContextSource, () =>
-                restoration.service.release({ memberId: 1n, role: 'ADMIN' }, reservation.id, 'release-overflow', NOW)
+                restoration.service.release(
+                    { memberId: 1n, role: 'ADMIN' },
+                    { reservationId: reservation.id, idempotencyKey: 'release-overflow' },
+                    NOW
+                )
             )
         ).rejects.toBeInstanceOf(ConflictException);
         expect(item.stock).toBe(2_147_483_647);
@@ -502,7 +531,11 @@ describe('inventory lifecycle', () => {
         const persistence = createReservationService(reservation, () => null);
 
         const result = await RequestContext.create(persistence.requestContextSource, () =>
-            persistence.service.release({ memberId: 1n, role: 'ADMIN' }, reservation.id, 'release-deleted-item', NOW)
+            persistence.service.release(
+                { memberId: 1n, role: 'ADMIN' },
+                { reservationId: reservation.id, idempotencyKey: 'release-deleted-item' },
+                NOW
+            )
         );
 
         expect(persistence.findItem).toHaveBeenCalledWith(
@@ -514,10 +547,10 @@ describe('inventory lifecycle', () => {
     });
 });
 
-function createService(
+const createService = (
     item: ItemEntity,
     entityManagerOverrides: { readonly persist: ReturnType<typeof vi.fn> }
-): { service: InventoryService; refresh: ReturnType<typeof vi.fn> } {
+): { service: InventoryService; refresh: ReturnType<typeof vi.fn> } => {
     const refresh = vi.fn(async (entity: ItemEntity) => entity);
     const entityManager = {
         ...entityManagerOverrides,
@@ -535,9 +568,9 @@ function createService(
         ),
         refresh,
     };
-}
+};
 
-function createItem(stock: number): ItemEntity {
+const createItem = (stock: number): ItemEntity => {
     return {
         id: 1n,
         sku: 'sku-1',
@@ -545,13 +578,13 @@ function createItem(stock: number): ItemEntity {
         deletedAt: null,
         product: { id: 10n, deletedAt: null, seller: { id: 2n } },
     } as ItemEntity;
-}
+};
 
-function createTransactionalService(
+const createTransactionalService = (
     item: ItemEntity,
     findMovement: () => InventoryMovementEntity | null,
     onPersist: (entity: object) => void = () => undefined
-) {
+) => {
     const persist = vi.fn(onPersist);
     const entityManager = Object.assign(Object.create(EntityManager.prototype), {
         persist,
@@ -576,13 +609,13 @@ function createTransactionalService(
     );
 
     return { service, persist, requestContextSource, findItem, findProduct };
-}
+};
 
-function createReservationService(
+const createReservationService = (
     reservationOrReservations: InventoryReservationEntity | readonly InventoryReservationEntity[],
     findMovement: () => InventoryMovementEntity | null,
     onPersist: (entity: object) => void = () => undefined
-) {
+) => {
     const reservations = Array.isArray(reservationOrReservations)
         ? reservationOrReservations
         : [reservationOrReservations];
@@ -613,9 +646,9 @@ function createReservationService(
     );
 
     return { service, persist, requestContextSource, findItem };
-}
+};
 
-function createReservation(): { item: ItemEntity; reservation: InventoryReservationEntity } {
+const createReservation = (): { item: ItemEntity; reservation: InventoryReservationEntity } => {
     const item = createItem(3);
     const orderItem = createOrderItem(item, 2);
     orderItem.id = 10n;
@@ -631,8 +664,8 @@ function createReservation(): { item: ItemEntity; reservation: InventoryReservat
     const reservation = InventoryReservationEntity.reserve(orderItem, EXPIRES_AT, NOW);
     reservation.id = 20n;
     return { item, reservation };
-}
+};
 
-function createOrderItem(item: ItemEntity, quantity: number): OrderItemEntity {
+const createOrderItem = (item: ItemEntity, quantity: number): OrderItemEntity => {
     return { item, quantity } as OrderItemEntity;
-}
+};

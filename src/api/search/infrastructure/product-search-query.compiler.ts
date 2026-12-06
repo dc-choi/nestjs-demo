@@ -1,11 +1,11 @@
 import { ProductSearchSort } from '~/api/search/domain/product-search-sort.js';
 import { CanonicalProductSearchInput, SearchSortValue } from '~/api/search/domain/product-search.query.js';
 
-export function buildOpenSearchProductRequest(
+export const buildOpenSearchProductRequest = (
     input: CanonicalProductSearchInput,
     pitId: string,
     searchAfter?: readonly SearchSortValue[]
-): Record<string, unknown> {
+): Record<string, unknown> => {
     const itemFilters = buildItemFilters(input);
     const itemQuery = itemFilters.length > 0 ? { bool: { filter: itemFilters } } : { match_all: {} };
     const rootFilters: unknown[] = [
@@ -46,16 +46,16 @@ export function buildOpenSearchProductRequest(
         ...(searchAfter ? { search_after: searchAfter } : {}),
         _source: ['productId', 'slug', 'name'],
     };
-}
+};
 
-function buildInnerItemSort(sort: ProductSearchSort): unknown[] {
+const buildInnerItemSort = (sort: ProductSearchSort): unknown[] => {
     const common = [{ 'items.sequence': 'asc' }, { 'items.itemId': 'asc' }];
     if (sort === ProductSearchSort.PRICE_ASC) return [{ 'items.totalPrice': 'asc' }, ...common];
     if (sort === ProductSearchSort.PRICE_DESC) return [{ 'items.totalPrice': 'desc' }, ...common];
     return common;
-}
+};
 
-function buildRootSort(input: CanonicalProductSearchInput): unknown[] {
+const buildRootSort = (input: CanonicalProductSearchInput): unknown[] => {
     if (input.sort === ProductSearchSort.PRICE_ASC || input.sort === ProductSearchSort.PRICE_DESC) {
         const order = input.sort === ProductSearchSort.PRICE_ASC ? 'asc' : 'desc';
         return [
@@ -72,14 +72,14 @@ function buildRootSort(input: CanonicalProductSearchInput): unknown[] {
     return input.query
         ? [{ _score: 'desc' }, { updatedAt: 'desc' }, { productId: 'asc' }]
         : [{ updatedAt: 'desc' }, { productId: 'asc' }];
-}
+};
 
-function buildNestedSortFilter(input: CanonicalProductSearchInput): Record<string, unknown> {
+const buildNestedSortFilter = (input: CanonicalProductSearchInput): Record<string, unknown> => {
     const filter = buildItemFilters(input);
     return filter.length > 0 ? { bool: { filter } } : { match_all: {} };
-}
+};
 
-function buildItemFilters(input: CanonicalProductSearchInput): unknown[] {
+const buildItemFilters = (input: CanonicalProductSearchInput): unknown[] => {
     const filter: unknown[] = [];
     if (input.minPrice !== null || input.maxPrice !== null) {
         filter.push({
@@ -96,4 +96,4 @@ function buildItemFilters(input: CanonicalProductSearchInput): unknown[] {
         filter.push({ term: { 'items.optionTokens': `${optionCode}:${valueCode}` } });
     }
     return filter;
-}
+};

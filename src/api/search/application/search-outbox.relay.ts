@@ -31,9 +31,9 @@ export interface SearchOutboxDrainResult {
 }
 
 interface SearchOutboxDrainOptions {
-    batchSize?: number;
-    maxBatches?: number;
-    signal?: AbortSignal;
+    readonly batchSize?: number;
+    readonly maxBatches?: number;
+    readonly signal?: AbortSignal;
 }
 
 const MAX_ATTEMPTS = 10;
@@ -256,11 +256,11 @@ export class SearchOutboxRelay {
     }
 }
 
-function emptyDrainResult(): SearchOutboxDrainResult {
+const emptyDrainResult = (): SearchOutboxDrainResult => {
     return { claimed: 0, processed: 0, failed: 0, deadLettered: 0 };
-}
+};
 
-function describeError(error: unknown): string {
+const describeError = (error: unknown): string => {
     if (error instanceof Error) return `${error.name}: ${error.message}`.slice(0, 1_000);
     return 'Unknown search projection error';
-}
+};

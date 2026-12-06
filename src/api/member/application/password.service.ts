@@ -90,9 +90,9 @@ export class PasswordService {
 }
 
 interface ScryptPolicy {
-    cost: number;
-    blockSize: number;
-    parallelization: number;
+    readonly cost: number;
+    readonly blockSize: number;
+    readonly parallelization: number;
 }
 
 interface ParsedScryptHash {
@@ -101,7 +101,7 @@ interface ParsedScryptHash {
     policy: ScryptPolicy;
 }
 
-function formatScryptHash(salt: Buffer, derivedKey: Buffer, policy: ScryptPolicy): string {
+const formatScryptHash = (salt: Buffer, derivedKey: Buffer, policy: ScryptPolicy): string => {
     return [
         PASSWORD_HASH_VERSION,
         policy.cost,
@@ -110,9 +110,9 @@ function formatScryptHash(salt: Buffer, derivedKey: Buffer, policy: ScryptPolicy
         salt.toString('base64url'),
         derivedKey.toString('base64url'),
     ].join('$');
-}
+};
 
-function parseScryptHash(storedHash: string): ParsedScryptHash | null {
+const parseScryptHash = (storedHash: string): ParsedScryptHash | null => {
     const segments = storedHash.split('$');
     if (segments.length !== 6) return null;
 
@@ -138,16 +138,16 @@ function parseScryptHash(storedHash: string): ParsedScryptHash | null {
     }
 
     return { salt, derivedKey, policy };
-}
+};
 
-function isScryptHash(storedHash: string): boolean {
+const isScryptHash = (storedHash: string): boolean => {
     return storedHash.startsWith('scrypt-');
-}
+};
 
-function isWritePolicy(policy: ScryptPolicy): boolean {
+const isWritePolicy = (policy: ScryptPolicy): boolean => {
     return (
         policy.cost === WRITE_POLICY.cost &&
         policy.blockSize === WRITE_POLICY.blockSize &&
         policy.parallelization === WRITE_POLICY.parallelization
     );
-}
+};

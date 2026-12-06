@@ -10,7 +10,7 @@ import { ProductSnapshotResolver } from '~/api/catalog/presentation/product-snap
 // Nest's schema builder loads GraphQL through CommonJS, outside Vitest's module realm.
 const { coerceInputValue } = createRequire(`${process.cwd()}/package.json`)('graphql') as typeof import('graphql');
 
-describe('catalog command GraphQL schema', () => {
+describe('카탈로그 command GraphQL schema', () => {
     it('상품, Item, aggregate mutation과 bounded Snapshot query를 노출한다', async () => {
         const context = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, { logger: false });
 

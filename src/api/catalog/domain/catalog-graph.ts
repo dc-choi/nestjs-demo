@@ -91,14 +91,28 @@ export interface CatalogItem {
  * Validated product aggregate state. Graph, command, and snapshot construction all
  * pass through this model before the writer mutates ORM entities.
  */
+interface CatalogGraphState {
+    readonly options: readonly CatalogOption[];
+    readonly items: readonly CatalogItem[];
+    readonly categoryIds: readonly bigint[];
+    readonly tags: readonly string[];
+    readonly requireExistingItems: boolean;
+}
+
 export class CatalogGraph {
-    private constructor(
-        readonly options: readonly CatalogOption[],
-        readonly items: readonly CatalogItem[],
-        readonly categoryIds: readonly bigint[],
-        readonly tags: readonly string[],
-        readonly requireExistingItems: boolean
-    ) {}
+    readonly options: readonly CatalogOption[];
+    readonly items: readonly CatalogItem[];
+    readonly categoryIds: readonly bigint[];
+    readonly tags: readonly string[];
+    readonly requireExistingItems: boolean;
+
+    private constructor({ options, items, categoryIds, tags, requireExistingItems }: CatalogGraphState) {
+        this.options = options;
+        this.items = items;
+        this.categoryIds = categoryIds;
+        this.tags = tags;
+        this.requireExistingItems = requireExistingItems;
+    }
 
     static fromInput(input: CatalogGraphInput): CatalogGraph {
         assertMaxSize(input.options, PRODUCT_CATALOG_LIMITS.options, '옵션');
@@ -106,7 +120,9 @@ export class CatalogGraph {
         assertMaxSize(input.categoryIds, PRODUCT_CATALOG_LIMITS.categories, '카테고리');
         assertMaxSize(input.tags, PRODUCT_CATALOG_LIMITS.tags, '태그');
         assertUnique(input.categoryIds.map(String), '카테고리 ID');
-        input.categoryIds.forEach((id) => assertPositiveId(id, '카테고리 ID'));
+        for (const id of input.categoryIds) {
+            assertPositiveId(id, '카테고리 ID');
+        }
 
         const options = input.options.map((option, sequence) => normalizeOption(option, sequence));
         assertUnique(
@@ -138,7 +154,13 @@ export class CatalogGraph {
         const tags = input.tags.map((tag) => normalizeRequiredText(tag, '태그', PRODUCT_TAG_MAX_LENGTH));
         assertUnique(tags, '태그');
 
-        return new CatalogGraph(options, items, [...input.categoryIds], tags, input.requireExistingItems === true);
+        return new CatalogGraph({
+            options,
+            items,
+            categoryIds: [...input.categoryIds],
+            tags,
+            requireExistingItems: input.requireExistingItems === true,
+        });
     }
 
     static fromSnapshot(payload: ProductSnapshotPayload): CatalogGraph {
@@ -173,7 +195,7 @@ export class CatalogGraph {
     }
 }
 
-function normalizeOption(input: CatalogOptionInput, sequence: number): CatalogOption {
+const normalizeOption = (input: CatalogOptionInput, sequence: number): CatalogOption => {
     assertPositiveId(input.id, '옵션 ID');
     if (typeof input.isRequired !== 'boolean') throw invalidGraph('필수 옵션 여부가 올바르지 않습니다.');
     assertMaxSize(input.values, PRODUCT_CATALOG_LIMITS.optionValues, '옵션 값');
@@ -203,13 +225,13 @@ function normalizeOption(input: CatalogOptionInput, sequence: number): CatalogOp
         sequence,
         values,
     };
-}
+};
 
-function normalizeItem(
+const normalizeItem = (
     input: CatalogItemInput,
     sequence: number,
     optionByCode: ReadonlyMap<string, CatalogOption>
-): CatalogItem {
+): CatalogItem => {
     assertPositiveId(input.id, 'Item ID');
     assertMaxSize(input.selectedOptions, PRODUCT_CATALOG_LIMITS.options, '선택 옵션');
     if (typeof input.isTaxFree !== 'boolean') throw invalidGraph('면세 여부가 올바르지 않습니다.');
@@ -261,76 +283,76 @@ function normalizeItem(
             (left, right) => optionByCode.get(left.optionCode)!.sequence - optionByCode.get(right.optionCode)!.sequence
         ),
     };
-}
+};
 
-function normalizeCode(value: string, field: string): string {
+const normalizeCode = (value: string, field: string): string => {
     const code = normalizeRequiredText(value, field, PRODUCT_OPTION_CODE_MAX_LENGTH);
     if (!PRODUCT_OPTION_CODE_PATTERN.test(code)) throw invalidGraph(`${field}가 올바르지 않습니다.`);
     return code;
-}
+};
 
-function normalizeRequiredText(value: string, field: string, maxLength: number): string {
-    return normalizeText(value, field, maxLength, invalidGraph);
-}
+const normalizeRequiredText = (value: string, field: string, maxLength: number): string => {
+    return normalizeText({ value, field, maxLength, violation: invalidGraph });
+};
 
-function normalizeOptionalSku(value?: string | null): string | undefined {
+const normalizeOptionalSku = (value?: string | null): string | undefined => {
     if (value === null || value === undefined) return undefined;
     return normalizeRequiredText(value, 'SKU', PRODUCT_ITEM_SKU_MAX_LENGTH);
-}
+};
 
-function normalizePrice(value: string, field: string): string {
+const normalizePrice = (value: string, field: string): string => {
     if (typeof value !== 'string' || !PRODUCT_PRICE_PATTERN.test(value))
         throw invalidGraph(`${field}가 올바르지 않습니다.`);
     const [integer, fraction = ''] = value.split('.');
     return `${integer}.${fraction.padEnd(3, '0')}`;
-}
+};
 
-function addPrices(left: string, right: string): string {
+const addPrices = (left: string, right: string): string => {
     const total = priceToMillis(left) + priceToMillis(right);
     if (total > 9_999_999_999n) throw invalidGraph('총액이 저장 가능한 범위를 넘었습니다.');
     return `${total / 1000n}.${(total % 1000n).toString().padStart(3, '0')}`;
-}
+};
 
-function priceToMillis(value: string): bigint {
+const priceToMillis = (value: string): bigint => {
     const [integer, fraction] = value.split('.');
     return BigInt(integer) * 1000n + BigInt(fraction);
-}
+};
 
-function createOptionSelectionKey(selectedOptions: readonly CatalogItemSelectionInput[]): string {
+const createOptionSelectionKey = (selectedOptions: readonly CatalogItemSelectionInput[]): string => {
     return selectedOptions
         .toSorted((left, right) => left.optionCode.localeCompare(right.optionCode))
         .map(({ optionCode, valueCode }) => `${optionCode}:${valueCode}`)
         .join('|');
-}
+};
 
-function hash(value: string): string {
+const hash = (value: string): string => {
     return createHash('sha256').update(value).digest('hex');
-}
+};
 
-function existingIds(values: readonly { id?: bigint }[]): string[] {
+const existingIds = (values: readonly { id?: bigint }[]): string[] => {
     return values.flatMap(({ id }) => (id === undefined ? [] : [id.toString()]));
-}
+};
 
-function assertMaxSize(values: readonly unknown[], max: number, field: string): void {
+const assertMaxSize = (values: readonly unknown[], max: number, field: string): void => {
     if (!Array.isArray(values) || values.length > max) throw invalidGraph(`${field} 수가 올바르지 않습니다.`);
-}
+};
 
-function assertUnique(values: readonly string[], field: string): void {
+const assertUnique = (values: readonly string[], field: string): void => {
     if (new Set(values).size !== values.length) throw invalidGraph(`${field}이(가) 중복됩니다.`);
-}
+};
 
-function assertPositiveId(id: bigint | undefined, field: string): bigint | undefined {
+const assertPositiveId = (id: bigint | undefined, field: string): bigint | undefined => {
     if (id !== undefined && (typeof id !== 'bigint' || id < 1n)) throw invalidGraph(`${field}가 올바르지 않습니다.`);
     return id;
-}
+};
 
-function parseSnapshotId(value: string): bigint {
+const parseSnapshotId = (value: string): bigint => {
     if (!/^[1-9]\d{0,18}$/.test(value)) throw invalidGraph('Snapshot ID가 올바르지 않습니다.');
     const id = BigInt(value);
     if (id > 9_223_372_036_854_775_807n) throw invalidGraph('Snapshot ID가 올바르지 않습니다.');
     return id;
-}
+};
 
-export function invalidGraph(message: string): CatalogGraphError {
+export const invalidGraph = (message: string): CatalogGraphError => {
     return new CatalogGraphError(message);
-}
+};

@@ -9,7 +9,7 @@ import { ItemEntity } from '~/api/catalog/domain/entity/item.entity.js';
 import { ProductEntity } from '~/api/catalog/domain/entity/product.entity.js';
 
 describe('CatalogGraph', () => {
-    it('normalizes a valid graph and derives a stable option signature and total price', () => {
+    it('유효한 graph를 정규화하고 안정적인 옵션 signature와 총액을 계산한다', () => {
         const graph = CatalogGraph.fromInput({
             options: [
                 {
@@ -47,7 +47,7 @@ describe('CatalogGraph', () => {
         expect(graph.tags).toEqual(['상의']);
     });
 
-    it('rejects invalid option selection and tax totals before persistence', () => {
+    it('잘못된 옵션 선택과 세금 합계는 저장 전에 거부한다', () => {
         const input = {
             options: [
                 {
@@ -75,7 +75,7 @@ describe('CatalogGraph', () => {
         expect(() => CatalogGraph.fromInput(input)).toThrow('필수 옵션 color의 값이 필요합니다.');
     });
 
-    it('validates snapshot identifiers, stored totals, and signature formats', () => {
+    it('Snapshot 식별자, 저장된 합계, signature 형식을 검증한다', () => {
         const snapshot = {
             product: {} as never,
             options: [],
@@ -103,7 +103,7 @@ describe('CatalogGraph', () => {
         expect(() => CatalogGraph.fromSnapshot(snapshot)).toThrow('Snapshot ID가 올바르지 않습니다.');
     });
 
-    it('copies category IDs so later caller mutation cannot change validated state', () => {
+    it('이후 호출자가 배열을 바꿔도 검증된 상태가 달라지지 않도록 카테고리 ID를 복사한다', () => {
         const categoryIds = [1n];
         const graph = CatalogGraph.fromInput({ options: [], items: [], categoryIds, tags: [] });
 
@@ -112,7 +112,7 @@ describe('CatalogGraph', () => {
         expect(graph.categoryIds).toEqual([1n]);
     });
 
-    it('allows an Item command to correct or delete invalid live state before validating the result', () => {
+    it('Item 명령은 결과를 검증하기 전에 잘못된 live 상태를 정정하거나 삭제할 수 있다', () => {
         const product = createProductWithInvalidItem();
         const change = CatalogGraphChange.fromProduct(product);
 
@@ -132,7 +132,7 @@ describe('CatalogGraph', () => {
     });
 });
 
-function createProductWithInvalidItem(): ProductEntity {
+const createProductWithInvalidItem = (): ProductEntity => {
     const product = new ProductEntity();
     product.id = 42n;
     const item = Object.assign(new ItemEntity(), {
@@ -152,4 +152,4 @@ function createProductWithInvalidItem(): ProductEntity {
     });
     product.items = new Collection(product, [item]);
     return product;
-}
+};

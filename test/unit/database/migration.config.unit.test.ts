@@ -17,8 +17,8 @@ const environment = {
     MYSQL_READ_REPLICA_DATABASE: 'database',
 };
 
-describe('migration config', () => {
-    it('uses only the primary connection and transactional migrations', () => {
+describe('migration 설정', () => {
+    it('기본 연결과 트랜잭션 migration만 사용한다', () => {
         const options = createMigrationMikroOrmOptions(environment);
 
         expect(options.replicas).toEqual([]);
@@ -32,7 +32,7 @@ describe('migration config', () => {
         });
     });
 
-    it('keeps production and TypeScript source paths explicit', () => {
+    it('운영 경로와 TypeScript 소스 경로를 명시적으로 유지한다', () => {
         expect(migrationsOptions.path).toBe('dist/src/infra/database/migrations');
         expect(migrationsOptions.pathTs).toBe('src/infra/database/migrations');
         expect(seederOptions).toMatchObject({

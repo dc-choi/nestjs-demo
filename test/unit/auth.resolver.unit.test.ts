@@ -6,7 +6,7 @@ import { GraphqlHttpContext } from '~/global/graphql/graphql-context.js';
 describe('AuthResolver', () => {
     const input = { email: 'member@example.com', password: 'password' };
 
-    it('passes the Express client IP instead of forwarded headers to the login service', async () => {
+    it('forwarded 헤더 대신 Express 클라이언트 IP를 로그인 서비스에 전달한다', async () => {
         const authService = { login: vi.fn().mockResolvedValue({}) } as unknown as AuthService;
         const resolver = new AuthResolver(authService);
         // Express는 trust proxy가 없으면 req.ip로 TCP peer 주소를 돌려준다.

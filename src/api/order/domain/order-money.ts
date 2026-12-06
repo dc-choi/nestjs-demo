@@ -9,16 +9,16 @@ const ORDER_MONEY_PRECISION = 19;
 const ORDER_MONEY_SCALE = 3;
 const ORDER_MONEY_MAX_COEFFICIENT = 10n ** BigInt(ORDER_MONEY_PRECISION) - 1n;
 
-export function multiplyDecimal(amount: string, multiplier: number): string {
+export const multiplyDecimal = (amount: string, multiplier: number): string => {
     if (!Number.isSafeInteger(multiplier) || multiplier < 1) {
         throw new RangeError('수량은 1 이상의 안전한 정수여야 합니다.');
     }
 
     const { coefficient, scale } = parseDecimal(amount);
     return formatDecimal(coefficient * BigInt(multiplier), scale);
-}
+};
 
-export function sumDecimals(amounts: readonly string[]): string {
+export const sumDecimals = (amounts: readonly string[]): string => {
     let total: DecimalParts = { coefficient: 0n, scale: 0 };
 
     for (const amount of amounts) {
@@ -26,9 +26,9 @@ export function sumDecimals(amounts: readonly string[]): string {
     }
 
     return formatDecimal(total.coefficient, total.scale);
-}
+};
 
-export function assertOrderMoneyFits(amount: string): void {
+export const assertOrderMoneyFits = (amount: string): void => {
     const { coefficient, scale } = parseDecimal(amount);
     if (coefficient < 0n || scale > ORDER_MONEY_SCALE) {
         throw new RangeError('주문 금액은 0 이상이며 소수점 셋째 자리까지만 저장할 수 있습니다.');
@@ -38,9 +38,9 @@ export function assertOrderMoneyFits(amount: string): void {
     if (storedCoefficient > ORDER_MONEY_MAX_COEFFICIENT) {
         throw new RangeError('주문 금액이 저장 가능한 범위를 넘었습니다.');
     }
-}
+};
 
-function parseDecimal(amount: string): DecimalParts {
+const parseDecimal = (amount: string): DecimalParts => {
     const match = DECIMAL_PATTERN.exec(amount);
     if (!match) throw new TypeError(`유효하지 않은 금액입니다: ${amount}`);
 
@@ -48,9 +48,9 @@ function parseDecimal(amount: string): DecimalParts {
     const coefficient = BigInt(`${sign}${integer}${fraction}`);
 
     return { coefficient, scale: fraction.length };
-}
+};
 
-function addDecimalParts(left: DecimalParts, right: DecimalParts): DecimalParts {
+const addDecimalParts = (left: DecimalParts, right: DecimalParts): DecimalParts => {
     const scale = Math.max(left.scale, right.scale);
 
     return {
@@ -59,9 +59,9 @@ function addDecimalParts(left: DecimalParts, right: DecimalParts): DecimalParts 
             right.coefficient * 10n ** BigInt(scale - right.scale),
         scale,
     };
-}
+};
 
-function formatDecimal(coefficient: bigint, scale: number): string {
+const formatDecimal = (coefficient: bigint, scale: number): string => {
     const negative = coefficient < 0n;
     const digits = (negative ? -coefficient : coefficient).toString().padStart(scale + 1, '0');
     const integer = scale === 0 ? digits : digits.slice(0, -scale);
@@ -69,4 +69,4 @@ function formatDecimal(coefficient: bigint, scale: number): string {
     const value = fraction ? `${integer}.${fraction}` : integer;
 
     return negative && value !== '0' ? `-${value}` : value;
-}
+};

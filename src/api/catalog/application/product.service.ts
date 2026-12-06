@@ -62,7 +62,7 @@ export class ProductService {
     }
 }
 
-function toProductReadResult(product: CurrentProductRecord): ProductReadResult {
+const toProductReadResult = (product: CurrentProductRecord): ProductReadResult => {
     const items = product.items
         .getItems()
         .toSorted((left, right) => left.sequence - right.sequence || compareBigInt(left.id, right.id));
@@ -122,4 +122,4 @@ function toProductReadResult(product: CurrentProductRecord): ProductReadResult {
         })),
         tags: tags.map(({ value }) => value),
     };
-}
+};

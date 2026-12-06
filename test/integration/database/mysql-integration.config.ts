@@ -11,7 +11,7 @@ export interface MySqlIntegrationConnection {
     dbName: string;
 }
 
-export function readMySqlIntegrationConnection(): MySqlIntegrationConnection {
+export const readMySqlIntegrationConnection = (): MySqlIntegrationConnection => {
     const dbName = requiredString('MYSQL_DATABASE');
     assertIntegrationDatabase(dbName);
 
@@ -22,28 +22,28 @@ export function readMySqlIntegrationConnection(): MySqlIntegrationConnection {
         password: requiredString('MYSQL_PASSWORD'),
         dbName,
     };
-}
+};
 
-function requiredString(name: 'MYSQL_DATABASE' | 'MYSQL_HOST' | 'MYSQL_PASSWORD' | 'MYSQL_USER'): string {
+const requiredString = (name: 'MYSQL_DATABASE' | 'MYSQL_HOST' | 'MYSQL_PASSWORD' | 'MYSQL_USER'): string => {
     const value = process.env[name];
     if (!value) throw new Error(`Missing required environment variable: ${name}`);
     return value;
-}
+};
 
-function requiredPort(name: 'MYSQL_PORT'): number {
+const requiredPort = (name: 'MYSQL_PORT'): number => {
     const value = Number(process.env[name]);
     if (!Number.isInteger(value) || value < 1 || value > 65_535) {
         throw new Error(`Environment variable ${name} must be a valid TCP port`);
     }
     return value;
-}
+};
 
-function assertIntegrationDatabase(dbName: string): void {
+const assertIntegrationDatabase = (dbName: string): void => {
     if (!dbName.endsWith('_integration')) {
         throw new Error('MYSQL_DATABASE must end with _integration before integration data cleanup');
     }
-}
+};
 
-export async function seedCatalogMaintenance(em: EntityManager): Promise<void> {
+export const seedCatalogMaintenance = async (em: EntityManager): Promise<void> => {
     await em.upsert(CatalogMaintenanceEntity, { id: 1, ownerToken: null, startedAt: null });
-}
+};

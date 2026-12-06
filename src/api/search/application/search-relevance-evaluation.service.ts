@@ -6,15 +6,15 @@ import { performance } from 'node:perf_hooks';
 import { ProductSearchInput, canonicalizeProductSearchInput } from '~/api/search/domain/product-search.query.js';
 
 export interface RelevanceEvaluationQuery {
-    id: string;
-    input: ProductSearchInput;
-    judgments: Record<string, number>;
-    noMatch?: boolean;
+    readonly id: string;
+    readonly input: ProductSearchInput;
+    readonly judgments: Readonly<Record<string, number>>;
+    readonly noMatch?: boolean;
 }
 
 export interface RelevanceEvaluationFixture {
-    name: string;
-    queries: RelevanceEvaluationQuery[];
+    readonly name: string;
+    readonly queries: readonly RelevanceEvaluationQuery[];
 }
 
 export interface RelevanceQueryResult {
@@ -111,7 +111,11 @@ export class SearchRelevanceEvaluationService {
     }
 }
 
-export function ndcgAtK(productIds: readonly string[], judgments: Readonly<Record<string, number>>, k: number): number {
+export const ndcgAtK = (
+    productIds: readonly string[],
+    judgments: Readonly<Record<string, number>>,
+    k: number
+): number => {
     const idealGrades = Object.values(judgments)
         .filter((grade) => grade > 0)
         .toSorted((left, right) => right - left)
@@ -120,24 +124,24 @@ export function ndcgAtK(productIds: readonly string[], judgments: Readonly<Recor
     if (ideal === 0) return productIds.length === 0 ? 1 : 0;
     const actualGrades = productIds.slice(0, k).map((id) => judgments[id] ?? 0);
     return discountedGain(actualGrades) / ideal;
-}
+};
 
-export function recallAtK(
+export const recallAtK = (
     productIds: readonly string[],
     judgments: Readonly<Record<string, number>>,
     k: number
-): number {
+): number => {
     const relevant = new Set(relevantIds(judgments));
     if (relevant.size === 0) return productIds.length === 0 ? 1 : 0;
     const found = new Set(productIds.slice(0, k).filter((id) => relevant.has(id)));
     return found.size / relevant.size;
-}
+};
 
-function validateFixture(fixture: RelevanceEvaluationFixture): void {
+const validateFixture = (fixture: RelevanceEvaluationFixture): void => {
     if (
         !fixture ||
         typeof fixture.name !== 'string' ||
-        !Array.isArray(fixture.queries) ||
+        !Array.isArray(fixture.queries as unknown) ||
         fixture.queries.length === 0
     ) {
         throw new Error('Relevance fixture must contain a name and at least one query');
@@ -153,32 +157,32 @@ function validateFixture(fixture: RelevanceEvaluationFixture): void {
         }
         canonicalizeProductSearchInput({ ...query.input, first: 10, after: null });
     }
-}
+};
 
-function validateAlias(alias: string): void {
+const validateAlias = (alias: string): void => {
     if (!/^[a-z0-9][a-z0-9_-]{0,254}$/.test(alias)) throw new Error(`Invalid evaluation index alias: ${alias}`);
-}
+};
 
-function relevantIds(judgments: Readonly<Record<string, number>>): string[] {
+const relevantIds = (judgments: Readonly<Record<string, number>>): string[] => {
     return Object.entries(judgments)
         .filter(([, grade]) => grade > 0)
         .map(([id]) => id);
-}
+};
 
-function discountedGain(grades: readonly number[]): number {
+const discountedGain = (grades: readonly number[]): number => {
     return grades.reduce((sum, grade, index) => sum + (2 ** grade - 1) / Math.log2(index + 2), 0);
-}
+};
 
-function average(values: readonly number[]): number {
+const average = (values: readonly number[]): number => {
     return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
-}
+};
 
-function ratio(numerator: number, denominator: number): number {
+const ratio = (numerator: number, denominator: number): number => {
     return denominator === 0 ? 0 : numerator / denominator;
-}
+};
 
-function percentile(values: readonly number[], percentileValue: number): number {
+const percentile = (values: readonly number[], percentileValue: number): number => {
     if (values.length === 0) return 0;
     const sorted = values.toSorted((left, right) => left - right);
     return sorted[Math.ceil(sorted.length * percentileValue) - 1] ?? 0;
-}
+};

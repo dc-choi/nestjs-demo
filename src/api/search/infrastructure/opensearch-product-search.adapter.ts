@@ -165,16 +165,16 @@ export class OpenSearchProductSearchAdapter implements ProductSearchPort {
 }
 
 /** Call after taking the response PIT ID so that a rejected page still closes its rotated PIT. */
-function completeHits(response: OpenSearchProductSearchResponse): OpenSearchProductHit[] {
+const completeHits = (response: OpenSearchProductSearchResponse): OpenSearchProductHit[] => {
     if (response.timed_out === true || (response._shards?.failed ?? 0) > 0) {
         throw new Error('OpenSearch Search response was incomplete');
     }
     const hits = response.hits?.hits;
     if (!Array.isArray(hits)) throw new Error('OpenSearch Search response did not contain hits');
     return hits;
-}
+};
 
-function toProductSearchNode(hit: OpenSearchProductHit): ProductSearchNode {
+const toProductSearchNode = (hit: OpenSearchProductHit): ProductSearchNode => {
     const source = hit._source;
     const item = hit.inner_hits?.selected_item?.hits?.hits?.[0]?._source;
     if (
@@ -198,9 +198,9 @@ function toProductSearchNode(hit: OpenSearchProductHit): ProductSearchNode {
         itemName: item.name,
         price,
     };
-}
+};
 
-function parseSortValues(value: unknown[] | undefined): SearchSortValue[] {
+const parseSortValues = (value: readonly unknown[] | undefined): SearchSortValue[] => {
     if (
         !Array.isArray(value) ||
         value.length === 0 ||
@@ -212,9 +212,9 @@ function parseSortValues(value: unknown[] | undefined): SearchSortValue[] {
         throw new Error('OpenSearch product hit did not contain usable sort values');
     }
     return value as SearchSortValue[];
-}
+};
 
-function isExpiredPointInTimeError(error: unknown): boolean {
+const isExpiredPointInTimeError = (error: unknown): boolean => {
     if (!(error instanceof OpenSearchHttpError) || (error.status !== 400 && error.status !== 404)) return false;
     return JSON.stringify(error.responseBody).includes('search_context_missing_exception');
-}
+};

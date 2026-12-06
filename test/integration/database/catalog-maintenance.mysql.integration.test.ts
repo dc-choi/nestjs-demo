@@ -14,7 +14,7 @@ import { databaseEntities } from '~/infra/database/entities.js';
 
 const describeMySql = process.env.MYSQL_INTEGRATION === '1' ? describe : describe.skip;
 
-describeMySql('Catalog maintenance MySQL concurrency', () => {
+describeMySql('카탈로그 maintenance MySQL 동시성', () => {
     let orm: MikroORM;
     let maintenance: CatalogMaintenanceService;
 
@@ -38,7 +38,7 @@ describeMySql('Catalog maintenance MySQL concurrency', () => {
         }
     });
 
-    it('keeps failed rebuilds closed across service instances and explicitly resumes', async () => {
+    it('실패한 rebuild는 서비스 인스턴스를 넘어 닫힌 채로 두고 명시적으로 재개한다', async () => {
         await expect(
             maintenance.rebuild(async () => {
                 throw new Error('bulk unavailable');
@@ -55,7 +55,7 @@ describeMySql('Catalog maintenance MySQL concurrency', () => {
         });
     });
 
-    it('does not start cutover while an admitted projection is still running', async () => {
+    it('허용된 projection이 실행 중이면 cutover를 시작하지 않는다', async () => {
         const entered = Promise.withResolvers<void>();
         const release = Promise.withResolvers<void>();
         const projection = maintenance.withProjection(async () => {
@@ -72,7 +72,7 @@ describeMySql('Catalog maintenance MySQL concurrency', () => {
         await expect(maintenance.rebuild(async () => 'cutover')).resolves.toBe('cutover');
     });
 
-    it('blocks catalog writers, projectors and concurrent resume during cutover', async () => {
+    it('cutover 중에는 카탈로그 writer, projector, 동시 재개를 막는다', async () => {
         await maintenance.rebuild(async () => {
             const commands = new ProductCommandService(orm.em.fork(), catalogSearchWriteEffects);
             await expect(

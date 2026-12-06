@@ -61,6 +61,7 @@ export class PaymentWebhookController {
 
     @Post(':provider')
     @HttpCode(200)
+    // eslint-disable-next-line no-restricted-syntax -- Nest 라우트 핸들러의 @Param/@Headers/@Req/@Body 파라미터 데코레이터가 시그니처를 정한다.
     async receive(
         @Param('provider') provider: string,
         @Headers('x-payment-event-id') providerEventId: string | undefined,

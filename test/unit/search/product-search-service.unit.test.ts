@@ -3,8 +3,8 @@ import { ProductSearchSessionExpiredError } from '~/api/search/application/produ
 import type { ProductSearchNode } from '~/api/search/application/product-search.port.js';
 import { ProductSearchService } from '~/api/search/application/product-search.service.js';
 
-describe('Product search service', () => {
-    it('reports a disabled search before validating the request', async () => {
+describe('상품 검색 서비스', () => {
+    it('요청을 검증하기 전에 비활성 검색을 보고한다', async () => {
         const search = vi.fn();
         const service = new ProductSearchService({ isAvailable: () => false, search, close: vi.fn() }, 'test-secret');
 
@@ -12,7 +12,7 @@ describe('Product search service', () => {
         expect(search).not.toHaveBeenCalled();
     });
 
-    it('owns terminal-page cursor lifecycle while the port supplies search results', async () => {
+    it('port가 검색 결과를 제공하는 동안 마지막 페이지의 cursor 생명주기를 직접 관리한다', async () => {
         const search = vi.fn().mockResolvedValue({
             sessionId: 'session-2',
             nodes: [node('1', '11')],
@@ -45,7 +45,7 @@ describe('Product search service', () => {
         expect(close).toHaveBeenCalledWith('session-2');
     });
 
-    it('signs the next cursor using the port PIT and sort values', async () => {
+    it('port의 PIT와 정렬 값으로 다음 cursor를 서명한다', async () => {
         const search = vi.fn().mockResolvedValue({
             sessionId: 'session-1',
             nodes: [node('1', '11'), node('2', '12')],
@@ -61,7 +61,7 @@ describe('Product search service', () => {
         expect(close).not.toHaveBeenCalled();
     });
 
-    it('reports an expired search session behind a valid cursor as SEARCH_CURSOR_EXPIRED', async () => {
+    it('유효한 cursor 뒤의 만료된 검색 세션을 SEARCH_CURSOR_EXPIRED로 보고한다', async () => {
         const search = vi
             .fn()
             .mockResolvedValueOnce({
@@ -83,7 +83,7 @@ describe('Product search service', () => {
         );
     });
 
-    it('closes a returned PIT when an invalid continuation cannot become a cursor', async () => {
+    it('잘못된 continuation이 cursor가 되지 못하면 반환된 PIT를 닫는다', async () => {
         const close = vi.fn().mockResolvedValue(undefined);
         const search = vi.fn().mockResolvedValue({
             sessionId: 'session-1',
@@ -98,7 +98,7 @@ describe('Product search service', () => {
     });
 });
 
-function node(productId: string, itemId: string): ProductSearchNode {
+const node = (productId: string, itemId: string): ProductSearchNode => {
     return {
         productId,
         slug: 'keyboard',
@@ -107,4 +107,4 @@ function node(productId: string, itemId: string): ProductSearchNode {
         itemName: '검정',
         price: 1234.5,
     };
-}
+};

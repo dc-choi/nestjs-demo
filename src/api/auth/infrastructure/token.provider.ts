@@ -144,14 +144,14 @@ export class TokenProvider {
     }
 }
 
-function refreshTokenKey(memberId: bigint): string {
+const refreshTokenKey = (memberId: bigint): string => {
     return `${REFRESH_TOKEN_PREFIX}${memberId}`;
-}
+};
 
-function usedTokenKey(tokenHash: string): string {
+const usedTokenKey = (tokenHash: string): string => {
     return `${REFRESH_TOKEN_USED_PREFIX}${tokenHash}`;
-}
+};
 
-function hashRefreshToken(token: string): string {
+const hashRefreshToken = (token: string): string => {
     return createHash('sha256').update(token).digest('base64url');
-}
+};

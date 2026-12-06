@@ -15,7 +15,7 @@ describe('MikroOrmLogger', () => {
         usesReplicas: true,
     } as LoggerOptions;
 
-    it('uses the standalone ORM writer without exposing query parameters', () => {
+    it('쿼리 parameter를 노출하지 않고 독립 ORM writer로 기록한다', () => {
         const writer = vi.fn<(message: string) => void>();
         const logger = createMikroOrmLogger({ ...options, writer }, 'test');
         logger.logQuery({ query: 'select * from member where email = ?', params: ['private@example.com'], took: 1 });

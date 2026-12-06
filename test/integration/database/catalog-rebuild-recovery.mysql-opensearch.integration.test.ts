@@ -35,7 +35,7 @@ interface MaintenanceInternals {
     lockExclusive(em: EntityManager): Promise<unknown>;
 }
 
-describeRecovery('catalog rebuild recovery after MySQL connection loss', () => {
+describeRecovery('MySQL connection 유실 뒤 카탈로그 rebuild 복구', () => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const config = {
         enabled: true,
@@ -86,7 +86,7 @@ describeRecovery('catalog rebuild recovery after MySQL connection loss', () => {
         ['stale-first', true],
         ['stale-first', false],
     ] as const)(
-        '%s keeps aliases safe when existing aliases=%s',
+        'alias를 안전하게 유지한다 (%s 순서, 기존 alias=%s)',
         async (order, existingAlias) => {
             const product = await createActiveProduct(orm, suffix);
             const maintenance = new CatalogMaintenanceService(orm);
@@ -208,7 +208,7 @@ describeRecovery('catalog rebuild recovery after MySQL connection loss', () => {
     );
 
     it.each(['projection', 'repair'] as const)(
-        'keeps a delayed %s on its original index after its lock connection dies',
+        'lock connection이 끊긴 뒤에도 지연된 %s 작업은 원래 index에 유지된다',
         async (mode) => {
             const product = await createActiveProduct(orm, suffix);
             const maintenance = new CatalogMaintenanceService(orm);
@@ -236,6 +236,7 @@ describeRecovery('catalog rebuild recovery after MySQL connection loss', () => {
             const execute = connection.execute.bind(connection);
             const executeSpy = vi
                 .spyOn(connection, 'execute')
+                // eslint-disable-next-line no-restricted-syntax -- Connection.execute 시그니처가 인자 4개를 강제한다
                 .mockImplementation(async (query, params, method, ctx) => {
                     const result = await execute(query, params, method, ctx);
                     if (typeof query === 'string' && query.includes('FOR SHARE NOWAIT')) {
@@ -296,11 +297,11 @@ describeRecovery('catalog rebuild recovery after MySQL connection loss', () => {
     );
 });
 
-async function createOrm(
+const createOrm = async (
     connection: ReturnType<typeof readMySqlIntegrationConnection>,
     max: number,
     contextName?: string
-) {
+) => {
     return MikroORM.init<MySqlDriver>({
         driver: MySqlDriver,
         entities: [...databaseEntities],
@@ -312,18 +313,18 @@ async function createOrm(
         pool: { min: 0, max },
         ...(contextName ? { contextName } : {}),
     });
-}
+};
 
-async function awaitLatch(latch: Promise<void>, rebuild: Promise<unknown>): Promise<void> {
+const awaitLatch = async (latch: Promise<void>, rebuild: Promise<unknown>): Promise<void> => {
     return Promise.race([
         latch,
         rebuild.then(() => {
             throw new Error('Rebuild completed before reaching the cutover latch');
         }),
     ]);
-}
+};
 
-async function createActiveProduct(orm: CoreMikroORM<MySqlDriver>, suffix: string) {
+const createActiveProduct = async (orm: CoreMikroORM<MySqlDriver>, suffix: string) => {
     const em = orm.em.fork({ useContext: true });
     const seller = Object.assign(new MemberEntity(), {
         name: 'Recovery Seller',
@@ -364,4 +365,4 @@ async function createActiveProduct(orm: CoreMikroORM<MySqlDriver>, suffix: strin
         status: ProductStatus.ACTIVE,
     });
     return { commands, actor, id: created.productId, revision: active.revision };
-}
+};

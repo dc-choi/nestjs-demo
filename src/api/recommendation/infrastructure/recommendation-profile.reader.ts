@@ -140,10 +140,10 @@ export class RecommendationProfileReader {
     }
 }
 
-function toPopularityRow(row: PopularityDbRow): PopularityRow {
+const toPopularityRow = (row: PopularityDbRow): PopularityRow => {
     return {
         productId: toRequiredString(row.id, 'popular product id'),
         popularityRank: toNonNegativeInteger(row.popularity_rank, 'popularity rank'),
         buyerCount: toNonNegativeInteger(row.buyer_count, 'buyer count'),
     };
-}
+};

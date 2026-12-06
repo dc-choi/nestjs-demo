@@ -9,7 +9,7 @@ import {
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 import { createHash } from 'node:crypto';
-import { type MockedFunction, describe, expect, it, vi } from 'vitest';
+import { type Mock, type MockedFunction, describe, expect, it, vi } from 'vitest';
 import { ItemSaleStatus } from '~/api/catalog/domain/entity/item-sale-status.js';
 import { ItemEntity } from '~/api/catalog/domain/entity/item.entity.js';
 import { ProductStatus } from '~/api/catalog/domain/entity/product-status.js';
@@ -42,7 +42,10 @@ describe('OrderService', () => {
         const persistence = createPersistenceMocks([ORDER_ITEM_IDS[0]]);
         const findOne = vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item);
         const { service, getMemberReference, requestContextSource, reserveForPlacement, run, transactional } =
-            createService(persistence as unknown as Partial<EntityManager>, findOne);
+            createService({
+                transactionOverrides: persistence as unknown as Partial<EntityManager>,
+                findOne,
+            });
         run.mockImplementation(async (_keys, work) => {
             expect(transactional).not.toHaveBeenCalled();
             return work();
@@ -104,10 +107,10 @@ describe('OrderService', () => {
         item.vat = '0';
         item.totalPrice = price;
         const persist = vi.fn();
-        const { service, requestContextSource, reserveForPlacement } = createService(
-            { persist, flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item)
-        );
+        const { service, requestContextSource, reserveForPlacement } = createService({
+            transactionOverrides: { persist, flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item),
+        });
 
         await expect(
             RequestContext.create(requestContextSource, () =>
@@ -125,11 +128,11 @@ describe('OrderService', () => {
         const findOne = vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(createLiveItem(3));
         const reserveForPlacement = vi.fn().mockRejectedValue(new BadRequestException('재고가 부족합니다.'));
         const persist = vi.fn();
-        const { service, requestContextSource, transactional } = createService(
-            { persist } as unknown as Partial<EntityManager>,
+        const { service, requestContextSource, transactional } = createService({
+            transactionOverrides: { persist } as unknown as Partial<EntityManager>,
             findOne,
-            reserveForPlacement
-        );
+            reserveForPlacement,
+        });
         const command = { idempotencyKey: 'place-order-out-of-stock', items: [{ itemId: ITEM_ID, quantity: 2 }] };
 
         await expect(
@@ -150,10 +153,10 @@ describe('OrderService', () => {
     it('같은 Item 주문 행이 여러 개여도 분산 락 resource는 한 번만 요청한다', async () => {
         const item = createLiveItem(3);
         const persistence = createPersistenceMocks([...ORDER_ITEM_IDS]);
-        const { service, requestContextSource, run } = createService(
-            persistence as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item)
-        );
+        const { service, requestContextSource, run } = createService({
+            transactionOverrides: persistence as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item),
+        });
 
         await RequestContext.create(requestContextSource, () =>
             service.order(
@@ -178,10 +181,10 @@ describe('OrderService', () => {
         item.vat = '0';
         item.totalPrice = '9999999.999';
         const persist = vi.fn();
-        const { service, requestContextSource, reserveForPlacement, run } = createService(
-            { persist, flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item)
-        );
+        const { service, requestContextSource, reserveForPlacement, run } = createService({
+            transactionOverrides: { persist, flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item),
+        });
 
         await expect(
             RequestContext.create(requestContextSource, () =>
@@ -254,10 +257,10 @@ describe('OrderService', () => {
     it('같은 회원의 같은 멱등성 키와 정규화 요청은 기존 주문을 반환한다', async () => {
         const item = createLiveItem(3);
         const persistence = createPersistenceMocks([ORDER_ITEM_IDS[0]]);
-        const { service, requestContextSource, run, orderFindOne, reserveForPlacement } = createService(
-            persistence as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item)
-        );
+        const { service, requestContextSource, run, orderFindOne, reserveForPlacement } = createService({
+            transactionOverrides: persistence as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>().mockResolvedValue(item),
+        });
         const firstCommand = {
             idempotencyKey: 'place-replay-1',
             items: [
@@ -306,10 +309,10 @@ describe('OrderService', () => {
             items: [OrderItemEntity.create({ quantity: 1, item })],
             placedAt: CREATED_AT,
         });
-        const { service, requestContextSource, orderFindOne, run } = createService(
-            { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>()
-        );
+        const { service, requestContextSource, orderFindOne, run } = createService({
+            transactionOverrides: { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>(),
+        });
         orderFindOne.mockResolvedValue(existing);
 
         await expect(
@@ -341,10 +344,10 @@ describe('OrderService', () => {
             items: [OrderItemEntity.create({ quantity: 1, item })],
             placedAt: CREATED_AT,
         });
-        const { service, requestContextSource, orderFindOne, run } = createService(
-            { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>()
-        );
+        const { service, requestContextSource, orderFindOne, run } = createService({
+            transactionOverrides: { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>(),
+        });
         orderFindOne.mockResolvedValueOnce(null).mockResolvedValueOnce(existing);
         run.mockRejectedValue(new UniqueConstraintViolationException(new Error('Duplicate entry')));
 
@@ -368,12 +371,11 @@ describe('OrderService', () => {
             target.release(CREATED_AT);
             return null;
         });
-        const { service, requestContextSource } = createService(
-            { persist, flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>(),
-            undefined,
-            { order, releaseForCancellation }
-        );
+        const { service, requestContextSource } = createService({
+            transactionOverrides: { persist, flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>(),
+            cancellation: { order, releaseForCancellation },
+        });
         const command = { orderId: order.id, idempotencyKey: 'cancel-1', reason: '구매자 요청' };
 
         const first = await RequestContext.create(requestContextSource, () =>
@@ -405,12 +407,11 @@ describe('OrderService', () => {
         ]);
         fulfillment.pack(CREATED_AT);
         fulfillment.ship('parcel', 'tracking-1', CREATED_AT);
-        const shippedService = createService(
-            { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>(),
-            undefined,
-            { order: shipped.order }
-        );
+        const shippedService = createService({
+            transactionOverrides: { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>(),
+            cancellation: { order: shipped.order },
+        });
 
         await expect(
             RequestContext.create(shippedService.requestContextSource, () =>
@@ -437,12 +438,11 @@ describe('OrderService', () => {
             providerTransactionId: 'tx-1',
             processedAt: CREATED_AT,
         });
-        const paidService = createService(
-            { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>(),
-            undefined,
-            { order: paid.order }
-        );
+        const paidService = createService({
+            transactionOverrides: { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>(),
+            cancellation: { order: paid.order },
+        });
 
         await expect(
             RequestContext.create(paidService.requestContextSource, () =>
@@ -457,12 +457,11 @@ describe('OrderService', () => {
 
     it('다른 회원의 주문 취소를 거부한다', async () => {
         const { order } = createCancellableOrder();
-        const { service, requestContextSource } = createService(
-            { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
-            vi.fn<() => Promise<ItemEntity>>(),
-            undefined,
-            { order }
-        );
+        const { service, requestContextSource } = createService({
+            transactionOverrides: { persist: vi.fn(), flush: vi.fn() } as unknown as Partial<EntityManager>,
+            findOne: vi.fn<() => Promise<ItemEntity>>(),
+            cancellation: { order },
+        });
 
         await expect(
             RequestContext.create(requestContextSource, () =>
@@ -476,18 +475,25 @@ describe('OrderService', () => {
     });
 });
 
-function createService(
-    transactionOverrides: Partial<EntityManager>,
-    findOne: () => Promise<ItemEntity>,
+interface CreateServiceInput {
+    readonly transactionOverrides: Partial<EntityManager>;
+    readonly findOne: () => Promise<ItemEntity>;
+    readonly reserveForPlacement?: Mock<(...args: unknown[]) => Promise<unknown>>;
+    readonly cancellation?: {
+        readonly order?: OrderEntity;
+        readonly releaseForCancellation?: OrderInventoryPort['releaseForCancellation'];
+    };
+}
+
+const createService = ({
+    transactionOverrides,
+    findOne,
     reserveForPlacement = vi.fn().mockResolvedValue({
         reservation: {} as never,
         movement: {} as never,
     }),
-    cancellation: {
-        readonly order?: OrderEntity;
-        readonly releaseForCancellation?: OrderInventoryPort['releaseForCancellation'];
-    } = {}
-) {
+    cancellation = {},
+}: CreateServiceInput) => {
     const entityManager = Object.assign(Object.create(EntityManager.prototype), transactionOverrides) as EntityManager;
     entityManager.findOne = vi.fn(async (entityName) => {
         if (entityName !== ProductEntity) return null;
@@ -514,8 +520,9 @@ function createService(
     const releaseForCancellation =
         cancellation.releaseForCancellation ??
         vi.fn<OrderInventoryPort['releaseForCancellation']>().mockResolvedValue(null);
+
     const reserveForPlacementBatch = vi.fn<OrderInventoryPort['reserveForPlacementBatch']>(
-        async (lines, expiresAt, orderNumber, now) =>
+        async ({ lines, expiresAt, orderNumber }, now) =>
             Promise.all(
                 lines.map(({ orderItem, idempotencyKey }) =>
                     reserveForPlacement(orderItem, expiresAt, idempotencyKey, orderNumber, now)
@@ -550,9 +557,9 @@ function createService(
         orderFindOne,
         transactional,
     };
-}
+};
 
-function createCancellableOrder(): { order: OrderEntity; reservation: InventoryReservationEntity } {
+const createCancellableOrder = (): { order: OrderEntity; reservation: InventoryReservationEntity } => {
     const item = createLiveItem(3);
     const orderItem = OrderItemEntity.create({ quantity: 1, item });
     orderItem.id = ORDER_ITEM_IDS[0];
@@ -570,9 +577,9 @@ function createCancellableOrder(): { order: OrderEntity; reservation: InventoryR
     const reservation = InventoryReservationEntity.reserve(orderItem, new Date('2026-08-13T00:15:00.000Z'), CREATED_AT);
     reservation.id = 9_007_199_254_741_009n;
     return { order, reservation };
-}
+};
 
-function placeOrderFingerprint(items: readonly { readonly itemId: bigint; readonly quantity: number }[]): string {
+const placeOrderFingerprint = (items: readonly { readonly itemId: bigint; readonly quantity: number }[]): string => {
     const normalizedItems = items
         .map(({ itemId, quantity }) => [itemId.toString(), quantity] as const)
         .sort(([leftId, leftQuantity], [rightId, rightQuantity]) => {
@@ -582,9 +589,9 @@ function placeOrderFingerprint(items: readonly { readonly itemId: bigint; readon
     return createHash('sha256')
         .update(JSON.stringify({ items: normalizedItems }))
         .digest('hex');
-}
+};
 
-function createLiveItem(stock: number): ItemEntity {
+const createLiveItem = (stock: number): ItemEntity => {
     return {
         id: ITEM_ID,
         sku: 'sku-v7',
@@ -618,9 +625,9 @@ function createLiveItem(stock: number): ItemEntity {
             ],
         },
     } as unknown as ItemEntity;
-}
+};
 
-function createPersistenceMocks(itemIds: readonly bigint[]) {
+const createPersistenceMocks = (itemIds: readonly bigint[]) => {
     let persistedOrder: OrderEntity | undefined;
     const persist = vi.fn((order: OrderEntity) => {
         persistedOrder = order;
@@ -631,9 +638,9 @@ function createPersistenceMocks(itemIds: readonly bigint[]) {
         persistedOrder.id = ORDER_ID;
         persistedOrder.createdAt = CREATED_AT;
         const orderItems = persistedOrder.items.getItems();
-        orderItems.forEach((orderItem, index) => {
+        for (const [index, orderItem] of orderItems.entries()) {
             orderItem.id = itemIds[index];
-        });
+        }
     });
 
     return {
@@ -648,4 +655,4 @@ function createPersistenceMocks(itemIds: readonly bigint[]) {
             return entities.filter((entity) => entity instanceof entityType) as T[];
         },
     };
-}
+};

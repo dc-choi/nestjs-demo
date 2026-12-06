@@ -37,6 +37,27 @@ import { assertPositiveMoney, compareMoney } from '~/api/payment/domain/payment-
 import { compareBigInt } from '~/global/common/utils/bigint.js';
 import type { JwtPayload } from '~/global/jwt/payload/jwt.payload.js';
 
+export interface ApplyWebhookOutcomeParams {
+    readonly attempt: PaymentAttemptEntity;
+    readonly command: ProcessPaymentWebhookCommand;
+    readonly idempotencyKey: string;
+    readonly now?: Date;
+}
+
+interface CaptureAttemptParams {
+    readonly attempt: PaymentAttemptEntity;
+    readonly command: CapturePaymentCommand;
+    readonly now: Date;
+    readonly suppliedAmount?: string | null;
+}
+
+interface ExpectedTransaction {
+    readonly transaction: PaymentTransactionEntity;
+    readonly type: typeof PaymentTransactionType.CAPTURE | typeof PaymentTransactionType.REFUND;
+    readonly amount: string;
+    readonly providerTransactionId: string;
+}
+
 const BLOCKING_FULL_REFUND_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = [
     FulfillmentStatus.PENDING,
     FulfillmentStatus.PACKED,
@@ -154,7 +175,7 @@ export class PaymentService {
         this.assertAdmin(jwtPayload);
         this.assertTransactionIdentity(command.idempotencyKey, command.providerTransactionId);
         const attempt = await this.findAttemptForUpdate(command.paymentAttemptId);
-        return this.captureAttempt(attempt, command, now);
+        return this.captureAttempt({ attempt, command, now });
     }
 
     @Transactional()
@@ -184,26 +205,26 @@ export class PaymentService {
     }
 
     /** Applies a normalized provider outcome while the caller's transaction holds the payment aggregate lock. */
-    async applyWebhookOutcome(
-        attempt: PaymentAttemptEntity,
-        command: ProcessPaymentWebhookCommand,
-        idempotencyKey: string,
-        now = new Date()
-    ): Promise<PaymentResult> {
+    async applyWebhookOutcome({
+        attempt,
+        command,
+        idempotencyKey,
+        now = new Date(),
+    }: ApplyWebhookOutcomeParams): Promise<PaymentResult> {
         this.assertCallerTransaction();
         if (command.outcome === PaymentWebhookOutcome.CAPTURED) {
             if (!command.providerTransactionId) throw new BadRequestException('매입 거래 ID가 필요합니다.');
             this.assertTransactionIdentity(idempotencyKey, command.providerTransactionId);
-            return this.captureAttempt(
+            return this.captureAttempt({
                 attempt,
-                {
+                command: {
                     paymentAttemptId: attempt.id,
                     idempotencyKey,
                     providerTransactionId: command.providerTransactionId,
                 },
                 now,
-                command.amount
-            );
+                suppliedAmount: command.amount,
+            });
         }
         if (command.outcome === PaymentWebhookOutcome.REFUNDED) {
             if (!command.providerTransactionId || !command.amount) {
@@ -298,12 +319,12 @@ export class PaymentService {
         }
     }
 
-    private async captureAttempt(
-        attempt: PaymentAttemptEntity,
-        command: CapturePaymentCommand,
-        now: Date,
-        suppliedAmount?: string | null
-    ): Promise<PaymentResult> {
+    private async captureAttempt({
+        attempt,
+        command,
+        now,
+        suppliedAmount,
+    }: CaptureAttemptParams): Promise<PaymentResult> {
         if (suppliedAmount != null) {
             this.assertPositiveAmount(suppliedAmount);
             if (compareMoney(suppliedAmount, attempt.requestedAmount) !== 0) {
@@ -312,12 +333,12 @@ export class PaymentService {
         }
         const duplicate = await this.findTransaction(attempt, command.idempotencyKey, command.providerTransactionId);
         if (duplicate) {
-            this.assertSameTransaction(
-                duplicate,
-                PaymentTransactionType.CAPTURE,
-                attempt.requestedAmount,
-                command.providerTransactionId
-            );
+            this.assertSameTransaction({
+                transaction: duplicate,
+                type: PaymentTransactionType.CAPTURE,
+                amount: attempt.requestedAmount,
+                providerTransactionId: command.providerTransactionId,
+            });
             return { attempt, transaction: duplicate };
         }
         if (attempt.order.status !== OrderStatus.PENDING) {
@@ -392,12 +413,12 @@ export class PaymentService {
     ): Promise<PaymentResult> {
         const duplicate = await this.findTransaction(attempt, command.idempotencyKey, command.providerTransactionId);
         if (duplicate) {
-            this.assertSameTransaction(
-                duplicate,
-                PaymentTransactionType.REFUND,
-                command.amount,
-                command.providerTransactionId
-            );
+            this.assertSameTransaction({
+                transaction: duplicate,
+                type: PaymentTransactionType.REFUND,
+                amount: command.amount,
+                providerTransactionId: command.providerTransactionId,
+            });
             return { attempt, transaction: duplicate };
         }
 
@@ -450,12 +471,7 @@ export class PaymentService {
         if (!matches) throw new ConflictException('결제 멱등성 키가 다른 요청에 사용되었습니다.');
     }
 
-    private assertSameTransaction(
-        transaction: PaymentTransactionEntity,
-        type: typeof PaymentTransactionType.CAPTURE | typeof PaymentTransactionType.REFUND,
-        amount: string,
-        providerTransactionId: string
-    ): void {
+    private assertSameTransaction({ transaction, type, amount, providerTransactionId }: ExpectedTransaction): void {
         const matches =
             transaction.type === type &&
             transaction.status === PaymentTransactionStatus.SUCCEEDED &&
@@ -528,7 +544,7 @@ export class PaymentService {
 }
 
 /** Entity가 소유한 결제 시도 규칙 위반을 API 오류로 번역한다. */
-function withHttpErrors<T>(transition: () => T): T {
+const withHttpErrors = <T>(transition: () => T): T => {
     try {
         return transition();
     } catch (error: unknown) {
@@ -538,4 +554,4 @@ function withHttpErrors<T>(transition: () => T): T {
         if (error instanceof RangeError) throw new BadRequestException(error.message);
         throw error;
     }
-}
+};

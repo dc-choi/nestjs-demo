@@ -9,7 +9,7 @@ import { OrderItemEntity } from '~/api/order/domain/entity/order-item.entity.js'
 import { OrderEntity } from '~/api/order/domain/entity/order.entity.js';
 import { createMikroOrmCoreOptions } from '~/infra/database/mikro-orm.config.js';
 
-describe('order aggregate', () => {
+describe('주문 aggregate', () => {
     it('품목과 주문 합계를 정확한 decimal 문자열로 계산한다', () => {
         const first = createOrderItem(1n, 3, '0.1');
         const second = createOrderItem(2n, 2, '1100.250');
@@ -161,7 +161,7 @@ describe('order aggregate', () => {
     });
 });
 
-function createManagedItem(entityManager: EntityManager): ItemEntity {
+const createManagedItem = (entityManager: EntityManager): ItemEntity => {
     const item = entityManager.getReference(ItemEntity, 1n);
     item.name = '품목';
     item.sku = 'sku-1';
@@ -177,9 +177,9 @@ function createManagedItem(entityManager: EntityManager): ItemEntity {
     item.optionValues = new Collection(item, []);
 
     return item;
-}
+};
 
-function createOrderItem(itemId: bigint, quantity: number, unitTotalPrice: string): OrderItemEntity {
+const createOrderItem = (itemId: bigint, quantity: number, unitTotalPrice: string): OrderItemEntity => {
     const item = {
         id: itemId,
         name: '품목',
@@ -199,4 +199,4 @@ function createOrderItem(itemId: bigint, quantity: number, unitTotalPrice: strin
     } as unknown as ItemEntity;
 
     return OrderItemEntity.create({ quantity, item });
-}
+};

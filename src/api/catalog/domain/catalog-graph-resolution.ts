@@ -19,7 +19,7 @@ export interface ResolvedItem {
  * Pairs each validated option and value with the product's live row, by ID when given and by code otherwise,
  * or a new row. One live row may back only one input. Requires `options.values` to be populated.
  */
-export function resolveOptions(product: ProductEntity, inputs: readonly CatalogOption[]): ResolvedOption[] {
+export const resolveOptions = (product: ProductEntity, inputs: readonly CatalogOption[]): ResolvedOption[] => {
     const currentById = new Map(product.options.getItems().map((option) => [option.id, option]));
     const currentByCode = new Map(product.options.getItems().map((option) => [option.code, option]));
     const usedOptions = new Set<ProductOptionEntity>();
@@ -46,17 +46,17 @@ export function resolveOptions(product: ProductEntity, inputs: readonly CatalogO
 
         return { input, entity: option, values };
     });
-}
+};
 
 /**
  * Pairs each validated item with the product's item of the same ID, soft-deleted ones included so the caller
  * can revive them, or a new row. An existing item keeps its SKU. Requires `items` to be populated.
  */
-export function resolveItems(
+export const resolveItems = (
     product: ProductEntity,
     inputs: readonly CatalogItem[],
     requireExistingItems: boolean
-): ResolvedItem[] {
+): ResolvedItem[] => {
     const currentById = new Map(product.items.getItems().map((item) => [item.id, item]));
 
     return inputs.map((input) => {
@@ -71,22 +71,22 @@ export function resolveItems(
 
         return { input, entity: current ?? createItem(product, input.sku) };
     });
-}
+};
 
-function createOption(id: bigint | undefined, product: ProductEntity): ProductOptionEntity {
+const createOption = (id: bigint | undefined, product: ProductEntity): ProductOptionEntity => {
     const option = Object.assign(new ProductOptionEntity(), { product });
     if (id !== undefined) option.id = id;
     return option;
-}
+};
 
-function createOptionValue(id: bigint | undefined, option: ProductOptionEntity): ProductOptionValueEntity {
+const createOptionValue = (id: bigint | undefined, option: ProductOptionEntity): ProductOptionValueEntity => {
     const value = Object.assign(new ProductOptionValueEntity(), { option });
     if (id !== undefined) value.id = id;
     return value;
-}
+};
 
-function createItem(product: ProductEntity, sku?: string): ItemEntity {
+const createItem = (product: ProductEntity, sku?: string): ItemEntity => {
     const item = Object.assign(new ItemEntity(), { product });
     if (sku !== undefined) item.sku = sku;
     return item;
-}
+};

@@ -3,8 +3,8 @@ import { MikroORM } from '@mikro-orm/mysql';
 import { describe, expect, it, vi } from 'vitest';
 import { CatalogProjectionReader } from '~/api/search/infrastructure/catalog-projection.reader.js';
 
-describe('Catalog projection reader', () => {
-    it('hydrates a bounded live catalog batch from the primary snapshot', async () => {
+describe('카탈로그 projection reader', () => {
+    it('기본 DB snapshot에서 제한된 크기의 live 카탈로그 batch를 구성한다', async () => {
         const execute = vi.fn(async (query: string) => {
             if (query.includes('FROM products p')) {
                 expect(query).toContain("p.status = 'ACTIVE'");

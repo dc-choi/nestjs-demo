@@ -7,11 +7,11 @@ type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 type QueryValue = string | number | boolean;
 
 export interface OpenSearchRequestOptions {
-    query?: Readonly<Record<string, QueryValue | undefined>>;
-    body?: unknown;
-    ndjson?: string;
-    acceptedStatuses?: readonly number[];
-    timeoutMs?: number;
+    readonly query?: Readonly<Record<string, QueryValue | undefined>>;
+    readonly body?: unknown;
+    readonly ndjson?: string;
+    readonly acceptedStatuses?: readonly number[];
+    readonly timeoutMs?: number;
 }
 
 @Injectable()
@@ -19,7 +19,8 @@ export class OpenSearchHttpClient {
     constructor(private readonly config: OpenSearchConfig) {}
 
     async request<T>(method: HttpMethod, path: string, options: OpenSearchRequestOptions = {}): Promise<T> {
-        if (!this.config.enabled) throw new OpenSearchHttpError(null, null, 'OpenSearch is disabled');
+        if (!this.config.enabled)
+            throw new OpenSearchHttpError({ status: null, responseBody: null, message: 'OpenSearch is disabled' });
         if (!path.startsWith('/') || path.startsWith('//')) throw new Error(`Invalid OpenSearch path: ${path}`);
         if (options.body !== undefined && options.ndjson !== undefined) {
             throw new Error('OpenSearch request cannot contain both JSON and NDJSON bodies');
@@ -49,23 +50,26 @@ export class OpenSearchHttpClient {
                 signal: AbortSignal.timeout(options.timeoutMs ?? this.config.requestTimeoutMs),
             });
         } catch (error) {
-            throw new OpenSearchHttpError(null, null, `OpenSearch ${method} ${path} failed`, { cause: error });
+            throw new OpenSearchHttpError(
+                { status: null, responseBody: null, message: `OpenSearch ${method} ${path} failed` },
+                { cause: error }
+            );
         }
 
         const responseBody = await parseResponseBody(response);
         const accepted = response.ok || options.acceptedStatuses?.includes(response.status);
         if (!accepted) {
-            throw new OpenSearchHttpError(
-                response.status,
-                responseBody,
-                `OpenSearch ${method} ${path} returned HTTP ${response.status}`
-            );
+            throw new OpenSearchHttpError({
+                status: response.status,
+                responseBody: responseBody,
+                message: `OpenSearch ${method} ${path} returned HTTP ${response.status}`,
+            });
         }
         return responseBody as T;
     }
 }
 
-async function parseResponseBody(response: Response): Promise<unknown> {
+const parseResponseBody = async (response: Response): Promise<unknown> => {
     const text = await response.text();
     if (text === '') return null;
 
@@ -74,8 +78,8 @@ async function parseResponseBody(response: Response): Promise<unknown> {
     } catch {
         return text.slice(0, 4_096);
     }
-}
+};
 
-export function escapeOpenSearchPathSegment(value: string): string {
+export const escapeOpenSearchPathSegment = (value: string): string => {
     return encodeURIComponent(value);
-}
+};

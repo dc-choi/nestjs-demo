@@ -5,31 +5,31 @@ import { createHash } from 'node:crypto';
 import { PRODUCT_ITEM_SKU_MAX_LENGTH } from '~/api/catalog/domain/product.rules.js';
 
 export interface ProductOptionFilter {
-    optionCode: string;
-    valueCode: string;
+    readonly optionCode: string;
+    readonly valueCode: string;
 }
 
 export interface ProductSearchInput {
-    query?: string | null;
-    categorySlug?: string | null;
-    minPrice?: string | null;
-    maxPrice?: string | null;
-    sku?: string | null;
-    options?: ProductOptionFilter[] | null;
-    sort?: ProductSearchSort | null;
-    first?: number | null;
-    after?: string | null;
+    readonly query?: string | null;
+    readonly categorySlug?: string | null;
+    readonly minPrice?: string | null;
+    readonly maxPrice?: string | null;
+    readonly sku?: string | null;
+    readonly options?: readonly ProductOptionFilter[] | null;
+    readonly sort?: ProductSearchSort | null;
+    readonly first?: number | null;
+    readonly after?: string | null;
 }
 
 export interface CanonicalProductSearchInput {
-    query: string | null;
-    categorySlug: string | null;
-    minPrice: string | null;
-    maxPrice: string | null;
-    sku: string | null;
-    options: ProductOptionFilter[];
-    sort: ProductSearchSort;
-    first: number;
+    readonly query: string | null;
+    readonly categorySlug: string | null;
+    readonly minPrice: string | null;
+    readonly maxPrice: string | null;
+    readonly sku: string | null;
+    readonly options: readonly ProductOptionFilter[];
+    readonly sort: ProductSearchSort;
+    readonly first: number;
 }
 
 export type SearchSortValue = string | number | null;
@@ -40,7 +40,7 @@ const PRICE_PATTERN = /^(?:0|[1-9]\d{0,6})(?:\.\d{1,3})?$/;
 const VALID_SORTS = new Set<ProductSearchSort>(Object.values(ProductSearchSort));
 const MAX_OPTION_FILTERS = 20;
 
-export function canonicalizeProductSearchInput(input: ProductSearchInput): CanonicalProductSearchInput {
+export const canonicalizeProductSearchInput = (input: ProductSearchInput): CanonicalProductSearchInput => {
     const query = normalizeQuery(input.query);
     const categorySlug = normalizeKeyword(input.categorySlug, CATEGORY_SLUG_PATTERN, 'categorySlug');
     const sku = normalizeSku(input.sku);
@@ -71,53 +71,53 @@ export function canonicalizeProductSearchInput(input: ProductSearchInput): Canon
     );
 
     return { query, categorySlug, minPrice, maxPrice, sku, options, sort, first };
-}
+};
 
-export function fingerprintProductSearchInput(input: CanonicalProductSearchInput): string {
+export const fingerprintProductSearchInput = (input: CanonicalProductSearchInput): string => {
     return createHash('sha256').update(JSON.stringify(input)).digest('base64url');
-}
+};
 
-function normalizeQuery(value: string | null | undefined): string | null {
+const normalizeQuery = (value: string | null | undefined): string | null => {
     if (value === null || value === undefined) return null;
     const normalized = value.trim().replace(/\s+/gu, ' ');
     if (normalized === '') return null;
     if ([...normalized].length > 200) invalidInput('query must not exceed 200 characters');
     return normalized;
-}
+};
 
-function normalizeKeyword(value: string | null | undefined, pattern: RegExp, field: string): string | null {
+const normalizeKeyword = (value: string | null | undefined, pattern: RegExp, field: string): string | null => {
     if (value === null || value === undefined) return null;
     const normalized = value.trim();
     if (!pattern.test(normalized)) invalidInput(`${field} has an invalid format`);
     return normalized;
-}
+};
 
-function normalizeSku(value: string | null | undefined): string | null {
+const normalizeSku = (value: string | null | undefined): string | null => {
     if (value === null || value === undefined) return null;
     if (typeof value !== 'string') invalidInput('sku has an invalid format');
     const normalized = value.trim();
     if (!normalized || normalized.length > PRODUCT_ITEM_SKU_MAX_LENGTH) invalidInput('sku has an invalid format');
     return normalized;
-}
+};
 
-function normalizeRequiredCode(value: string, field: string): string {
+const normalizeRequiredCode = (value: string, field: string): string => {
     const normalized = value.trim();
     if (!OPTION_CODE_PATTERN.test(normalized)) invalidInput(`${field} has an invalid format`);
     return normalized;
-}
+};
 
-function normalizePrice(value: string | null | undefined, field: string): string | null {
+const normalizePrice = (value: string | null | undefined, field: string): string | null => {
     if (value === null || value === undefined) return null;
     const normalized = value.trim();
     if (!PRICE_PATTERN.test(normalized)) invalidInput(`${field} must be a non-negative decimal with up to 3 places`);
     const [integer, fraction = ''] = normalized.split('.');
     return `${integer}.${fraction.padEnd(3, '0')}`;
-}
+};
 
-function toScaledPrice(value: string): bigint {
+const toScaledPrice = (value: string): bigint => {
     return BigInt(value.replace('.', ''));
-}
+};
 
-function invalidInput(message: string): never {
+const invalidInput: (message: string) => never = (message) => {
     throw new ProductSearchInputError(message);
-}
+};

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { PaymentResult } from '~/api/payment/application/payment.result.js';
 import { toPaymentPayload } from '~/api/payment/presentation/payment.mapper.js';
 
-describe('payment GraphQL mapper', () => {
+describe('결제 GraphQL mapper', () => {
     it('입력 그대로 저장된 금액도 DB에서 읽은 값과 같은 소수 셋째 자리 표기로 응답한다', () => {
         const transaction = {
             id: 2n,

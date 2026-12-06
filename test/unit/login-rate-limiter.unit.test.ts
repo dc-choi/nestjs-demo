@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LoginRateLimiter } from '~/api/auth/infrastructure/login-rate.limiter.js';
 
 describe('LoginRateLimiter', () => {
-    it('increments hashed account and client keys with an expiry', async () => {
+    it('해시한 계정 키와 클라이언트 키를 만료 시간과 함께 증가시킨다', async () => {
         const redis = { eval: vi.fn().mockResolvedValue(1) };
         const limiter = new LoginRateLimiter(redis);
 
@@ -22,9 +22,9 @@ describe('LoginRateLimiter', () => {
     });
 
     it.each([
-        ['account', 6, 1],
-        ['client', 1, 11],
-    ])('rejects when the %s attempt limit is exceeded', async (_scope, accountAttempts, clientAttempts) => {
+        ['계정', 6, 1],
+        ['클라이언트', 1, 11],
+    ])('%s 시도 한도를 넘으면 거부한다', async (_scope, accountAttempts, clientAttempts) => {
         const redis = {
             eval: vi.fn().mockResolvedValueOnce(accountAttempts).mockResolvedValueOnce(clientAttempts),
         };

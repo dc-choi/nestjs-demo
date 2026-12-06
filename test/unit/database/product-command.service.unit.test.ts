@@ -336,7 +336,9 @@ describe('ProductCommandService', () => {
                 ],
             },
         });
-        snapshot.payload.items.forEach((item) => expect(item).not.toHaveProperty('stock'));
+        for (const item of snapshot.payload.items) {
+            expect(item).not.toHaveProperty('stock');
+        }
         expect(
             persistedAllOf(ItemOptionValueEntity, harness.persisted).map(({ item, productId, option }) => ({
                 itemId: item.id,
@@ -630,15 +632,15 @@ describe('ProductCommandService', () => {
 });
 
 interface HarnessOptions {
-    product?: ProductEntity;
-    source?: ProductSnapshotEntity;
-    assignCreatedProductId?: bigint;
-    failOnFlush?: number;
-    flushError?: Error;
-    categories?: CategoryEntity[];
+    readonly product?: ProductEntity;
+    readonly source?: ProductSnapshotEntity;
+    readonly assignCreatedProductId?: bigint;
+    readonly failOnFlush?: number;
+    readonly flushError?: Error;
+    readonly categories?: readonly CategoryEntity[];
 }
 
-function createHarness(options: HarnessOptions = {}) {
+const createHarness = (options: HarnessOptions = {}) => {
     const persisted: object[] = [];
     const removed: object[] = [];
     let transactionRolledBack = false;
@@ -713,18 +715,18 @@ function createHarness(options: HarnessOptions = {}) {
         transactional,
         rolledBack: () => transactionRolledBack,
     };
-}
+};
 
-function createProduct(
+const createProduct = (
     overrides: Partial<{
-        revision: number;
-        sellerId: bigint;
-        slug: string;
-        name: string;
-        status: ProductStatus;
-        deletedAt: Date | null;
+        readonly revision: number;
+        readonly sellerId: bigint;
+        readonly slug: string;
+        readonly name: string;
+        readonly status: ProductStatus;
+        readonly deletedAt: Date | null;
     }> = {}
-): ProductEntity {
+): ProductEntity => {
     const product = Object.assign(new ProductEntity(), {
         id: 42n,
         slug: overrides.slug ?? 'basic-shirt',
@@ -737,9 +739,9 @@ function createProduct(
         seller: Object.assign(new MemberEntity(), { id: overrides.sellerId ?? seller.memberId }),
     });
     return product;
-}
+};
 
-function attachCatalogGraph(product: ProductEntity) {
+const attachCatalogGraph = (product: ProductEntity) => {
     const option = Object.assign(new ProductOptionEntity(), {
         id: 71n,
         product,
@@ -765,8 +767,8 @@ function attachCatalogGraph(product: ProductEntity) {
     option.values = new Collection(option, [black, white]);
     product.options = new Collection(product, [option]);
 
-    const blackItem = createCatalogItem(product, 81n, 'sku-black', 0, 12);
-    const whiteItem = createCatalogItem(product, 82n, 'sku-white', 1, 8);
+    const blackItem = createCatalogItem({ product, id: 81n, sku: 'sku-black', sequence: 0, stock: 12 });
+    const whiteItem = createCatalogItem({ product, id: 82n, sku: 'sku-white', sequence: 1, stock: 8 });
     blackItem.optionValues = new Collection(blackItem, [
         Object.assign(new ItemOptionValueEntity(), { item: blackItem, option, value: black }),
     ]);
@@ -776,15 +778,17 @@ function attachCatalogGraph(product: ProductEntity) {
     product.items = new Collection(product, [blackItem, whiteItem]);
 
     return { option, blackItem, whiteItem };
+};
+
+interface CreateCatalogItemInput {
+    readonly product: ProductEntity;
+    readonly id: bigint;
+    readonly sku: string;
+    readonly sequence: number;
+    readonly stock: number;
 }
 
-function createCatalogItem(
-    product: ProductEntity,
-    id: bigint,
-    sku: string,
-    sequence: number,
-    stock: number
-): ItemEntity {
+const createCatalogItem = ({ product, id, sku, sequence, stock }: CreateCatalogItemInput): ItemEntity => {
     return Object.assign(new ItemEntity(), {
         id,
         product,
@@ -800,13 +804,13 @@ function createCatalogItem(
         optionSignature: `${id}`.padStart(64, '0'),
         deletedAt: null,
     });
-}
+};
 
-function createSnapshot(
+const createSnapshot = (
     product: ProductEntity,
     revision: number,
     payload: ProductSnapshotPayload
-): ProductSnapshotEntity {
+): ProductSnapshotEntity => {
     return Object.assign(new ProductSnapshotEntity(), {
         product,
         revision,
@@ -814,14 +818,14 @@ function createSnapshot(
         changeType: ProductSnapshotChangeType.CREATE,
         payload,
     });
-}
+};
 
-function persistedOf<T extends object>(entity: new (...args: never[]) => T, persisted: object[]): T {
+const persistedOf = <T extends object>(entity: new (...args: never[]) => T, persisted: readonly object[]): T => {
     const value = persisted.find((candidate) => candidate instanceof entity);
     if (!value) throw new Error(`${entity.name} was not persisted`);
     return value as T;
-}
+};
 
-function persistedAllOf<T extends object>(entity: new (...args: never[]) => T, persisted: object[]): T[] {
+const persistedAllOf = <T extends object>(entity: new (...args: never[]) => T, persisted: readonly object[]): T[] => {
     return persisted.filter((candidate) => candidate instanceof entity) as T[];
-}
+};

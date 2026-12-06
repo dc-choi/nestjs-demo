@@ -5,7 +5,7 @@ import { TokenProvider } from '~/api/auth/infrastructure/token.provider.js';
 import { MemberRole } from '~/api/member/domain/entity/member-role.js';
 
 describe('TokenProvider', () => {
-    it('signs access token before atomically creating a hashed refresh-token session', async () => {
+    it('access token을 먼저 서명한 뒤 해시된 refresh token 세션을 원자적으로 만든다', async () => {
         const sign = vi.fn().mockReturnValue('access-token');
         const evalScript = vi.fn().mockResolvedValue('issued');
         const provider = new TokenProvider({ sign } as unknown as JwtService, { eval: evalScript } as never);
@@ -20,7 +20,7 @@ describe('TokenProvider', () => {
         expect(args).not.toContain(tokens.refreshToken);
     });
 
-    it('returns a new pair only when the Redis compare-and-rotate script accepts the submitted token', async () => {
+    it('Redis compare-and-rotate 스크립트가 제출된 토큰을 받아들일 때만 새 토큰 쌍을 반환한다', async () => {
         const sign = vi.fn().mockReturnValue('access-token');
         const evalScript = vi.fn().mockResolvedValue('rotated');
         const provider = new TokenProvider({ sign } as unknown as JwtService, { eval: evalScript } as never);
@@ -35,7 +35,7 @@ describe('TokenProvider', () => {
         expect(args.some((argument) => typeof argument === 'string' && argument.startsWith('token:used:'))).toBe(true);
     });
 
-    it('does not write a session if access-token signing fails', async () => {
+    it('access token 서명이 실패하면 세션을 쓰지 않는다', async () => {
         const evalScript = vi.fn();
         const provider = new TokenProvider(
             {
@@ -48,7 +48,7 @@ describe('TokenProvider', () => {
         expect(evalScript).not.toHaveBeenCalled();
     });
 
-    it('rejects a replay or unknown token without returning the pre-signed pair', async () => {
+    it('재사용되었거나 알 수 없는 토큰은 미리 서명한 토큰 쌍을 돌려주지 않고 거부한다', async () => {
         const provider = new TokenProvider(
             { sign: vi.fn().mockReturnValue('access-token') } as unknown as JwtService,
             { eval: vi.fn().mockResolvedValue('replayed') } as never

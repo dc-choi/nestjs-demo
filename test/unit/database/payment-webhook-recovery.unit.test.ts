@@ -28,7 +28,7 @@ const verifiedCommand = {
     providerTransactionId: 'provider-transaction-1',
 };
 
-describe('payment webhook recovery', () => {
+describe('결제 webhook 복구', () => {
     it('관리용 처리도 저장된 서명 검증 명령의 outcome을 바꾸지 못한다', async () => {
         const event = PaymentWebhookEventEntity.receive({ ...verifiedCommand, verifiedCommand });
         const persistence = createPaymentService({ findWebhook: async () => event });
@@ -415,7 +415,7 @@ describe('payment webhook recovery', () => {
     });
 });
 
-function createPaymentService(
+const createPaymentService = (
     overrides: {
         readonly findWebhook?: (where: Record<string, unknown>) => Promise<PaymentWebhookEventEntity | null>;
         readonly findStoredEvent?: () => Promise<PaymentWebhookEventEntity | null>;
@@ -423,7 +423,7 @@ function createPaymentService(
         readonly persist?: (entity: object) => void;
         readonly inTransaction?: boolean;
     } = {}
-) {
+) => {
     const persist = vi.fn(overrides.persist ?? (() => undefined));
     const entityManager = Object.assign(Object.create(EntityManager.prototype), { persist }) as EntityManager;
     entityManager.isInTransaction = vi.fn(() => overrides.inTransaction ?? true);
@@ -460,8 +460,8 @@ function createPaymentService(
         service
     );
     return { service, webhook, persist, requestContextSource, entityManager, forkFindOne };
-}
+};
 
-function inRequestContext<T>(entityManager: EntityManager, work: () => Promise<T>): Promise<T> {
+const inRequestContext = <T>(entityManager: EntityManager, work: () => Promise<T>): Promise<T> => {
     return RequestContext.create(entityManager, work);
-}
+};

@@ -7,6 +7,6 @@ import type { EnvConfig } from '~/global/config/env/env.config.js';
  * JWT_SECRET이 없으면 기존 SECRET을 쓴다. SECRET은 legacy 비밀번호 HMAC pepper이므로 JWT key를 바꿀 때는
  * SECRET 대신 JWT_SECRET을 지정한다.
  */
-export function resolveJwtSecret(config: ConfigService<EnvConfig, true>): string {
+export const resolveJwtSecret = (config: ConfigService<EnvConfig, true>): string => {
     return config.get<string>('JWT_SECRET') ?? config.get<string>('SECRET');
-}
+};

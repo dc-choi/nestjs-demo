@@ -6,7 +6,7 @@ import { LoginRateLimiter } from '~/api/auth/infrastructure/login-rate.limiter.j
 const enabled = process.env.REDIS_INTEGRATION === '1';
 const describeRedis = enabled ? describe : describe.skip;
 
-describeRedis('LoginRateLimiter Redis integration', () => {
+describeRedis('LoginRateLimiter Redis 통합', () => {
     let firstRedis: Redis | undefined;
     let secondRedis: Redis | undefined;
 
@@ -28,7 +28,7 @@ describeRedis('LoginRateLimiter Redis integration', () => {
         await Promise.all([firstRedis?.quit(), secondRedis?.quit()]);
     });
 
-    it('shares the exact account threshold between limiter instances and hashes normalized identifiers', async () => {
+    it('limiter 인스턴스 사이에서 계정 임계값을 정확히 공유하고 정규화한 식별자를 해시한다', async () => {
         const namespace = randomUUID();
         const email = `${namespace}@example.test`;
         const clientIp = `client-${randomUUID()}`;
@@ -59,7 +59,7 @@ describeRedis('LoginRateLimiter Redis integration', () => {
         }
     });
 
-    it('shares the exact client threshold between limiter instances under concurrent distinct-account attempts', async () => {
+    it('서로 다른 계정으로 동시에 시도해도 limiter 인스턴스 사이에서 클라이언트 임계값을 정확히 공유한다', async () => {
         const namespace = randomUUID();
         const clientIp = `client-${randomUUID()}`;
         const clientKey = clientRateLimitKey(clientIp);
@@ -85,26 +85,26 @@ describeRedis('LoginRateLimiter Redis integration', () => {
         }
     });
 
-    function limiters(): [LoginRateLimiter, LoginRateLimiter] {
+    const limiters = (): [LoginRateLimiter, LoginRateLimiter] => {
         return [new LoginRateLimiter(getRedis()), new LoginRateLimiter(getSecondRedis())];
-    }
+    };
 
-    function getRedis(): Redis {
+    const getRedis = (): Redis => {
         if (!firstRedis) throw new Error('First Redis integration client is unavailable');
         return firstRedis;
-    }
+    };
 
-    function getSecondRedis(): Redis {
+    const getSecondRedis = (): Redis => {
         if (!secondRedis) throw new Error('Second Redis integration client is unavailable');
         return secondRedis;
-    }
+    };
 });
 
-function fulfilled(results: PromiseSettledResult<void>[]): PromiseFulfilledResult<void>[] {
+const fulfilled = (results: readonly PromiseSettledResult<void>[]): PromiseFulfilledResult<void>[] => {
     return results.filter((result): result is PromiseFulfilledResult<void> => result.status === 'fulfilled');
-}
+};
 
-function rateLimited(results: PromiseSettledResult<void>[]): PromiseRejectedResult[] {
+const rateLimited = (results: readonly PromiseSettledResult<void>[]): PromiseRejectedResult[] => {
     return results.filter(
         (result): result is PromiseRejectedResult =>
             result.status === 'rejected' &&
@@ -113,16 +113,16 @@ function rateLimited(results: PromiseSettledResult<void>[]): PromiseRejectedResu
             typeof result.reason.getStatus === 'function' &&
             result.reason.getStatus() === 429
     );
-}
+};
 
-function accountRateLimitKey(email: string): string {
+const accountRateLimitKey = (email: string): string => {
     return `auth:login:account:${digest(email.trim().toLowerCase())}`;
-}
+};
 
-function clientRateLimitKey(clientIp: string): string {
+const clientRateLimitKey = (clientIp: string): string => {
     return `auth:login:client:${digest(clientIp)}`;
-}
+};
 
-function digest(value: string): string {
+const digest = (value: string): string => {
     return createHash('sha256').update(value).digest('base64url');
-}
+};

@@ -41,7 +41,7 @@ export class ProductSearchResolver {
     }
 }
 
-function toProductSearchConnectionType(connection: ProductSearchConnection): ProductSearchConnectionType {
+const toProductSearchConnectionType = (connection: ProductSearchConnection): ProductSearchConnectionType => {
     return {
         nodes: connection.nodes.map(({ price, ...node }) => ({
             ...node,
@@ -51,4 +51,4 @@ function toProductSearchConnectionType(connection: ProductSearchConnection): Pro
         })),
         pageInfo: { ...connection.pageInfo },
     };
-}
+};

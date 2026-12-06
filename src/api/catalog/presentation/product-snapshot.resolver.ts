@@ -32,7 +32,7 @@ export class ProductSnapshotResolver {
     }
 }
 
-function toProductSnapshotType(snapshot: ProductSnapshotHistoryResult): ProductSnapshotType {
+const toProductSnapshotType = (snapshot: ProductSnapshotHistoryResult): ProductSnapshotType => {
     return {
         id: snapshot.id.toString(),
         productId: snapshot.productId.toString(),
@@ -43,4 +43,4 @@ function toProductSnapshotType(snapshot: ProductSnapshotHistoryResult): ProductS
         changedByMemberId: snapshot.changedByMemberId?.toString() ?? null,
         createdAt: snapshot.createdAt,
     };
-}
+};

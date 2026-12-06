@@ -10,8 +10,8 @@ import {
 } from '~/api/search/infrastructure/catalog-projection.reader.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
-describe('Catalog rebuild', () => {
-    it('validates counts and a sample before moving aliases', async () => {
+describe('카탈로그 rebuild', () => {
+    it('alias를 옮기기 전에 건수와 표본을 검증한다', async () => {
         const source = createSource();
         const reader = {
             fetchSearchableBatch: vi.fn(
@@ -85,7 +85,7 @@ describe('Catalog rebuild', () => {
         });
     });
 
-    it('does not move aliases when Bulk indexing fails', async () => {
+    it('Bulk 색인이 실패하면 alias를 옮기지 않는다', async () => {
         const reader = {
             fetchSearchableBatch: vi.fn(
                 async (): Promise<CatalogProjectionBatch> => ({ sources: [createSource()], nextCursor: 1n })
@@ -111,7 +111,7 @@ describe('Catalog rebuild', () => {
         expect(indexManager.cutOverAliases).not.toHaveBeenCalled();
     });
 
-    it('rejects a snapshot acquired after maintenance ownership was lost', async () => {
+    it('점검 소유권을 잃은 뒤에 얻은 snapshot은 거부한다', async () => {
         let ownsLock = true;
         const indexManager = {
             getActiveAliasTargets: vi.fn(async () => {
@@ -140,7 +140,7 @@ describe('Catalog rebuild', () => {
         expect(indexManager.cutOverAliases).not.toHaveBeenCalled();
     });
 
-    it.each(['catalog-read', 'catalog-write'])('rejects the active %s alias as an evaluation alias', async (alias) => {
+    it.each(['catalog-read', 'catalog-write'])('활성 %s alias를 평가용 alias로 쓰는 것을 거부한다', async (alias) => {
         const config = {
             enabled: true,
             readAlias: 'catalog-read',
@@ -157,7 +157,7 @@ describe('Catalog rebuild', () => {
     });
 });
 
-function createSource(): CatalogProductProjectionSource {
+const createSource = (): CatalogProductProjectionSource => {
     return {
         id: 1n,
         revision: 7,
@@ -185,7 +185,7 @@ function createSource(): CatalogProductProjectionSource {
         tags: [],
         media: [],
     };
-}
+};
 
 const maintenance = {
     withProjection: async <T>(work: () => Promise<T>) => work(),

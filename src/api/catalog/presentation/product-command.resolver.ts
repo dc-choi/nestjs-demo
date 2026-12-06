@@ -140,11 +140,11 @@ export class ProductCommandResolver {
     }
 }
 
-function toPayload(result: ProductWriteResult): ProductMutationPayload {
+const toPayload = (result: ProductWriteResult): ProductMutationPayload => {
     return {
         productId: result.productId.toString(),
         revision: result.revision,
         status: result.status,
         deletedAt: result.deletedAt,
     };
-}
+};

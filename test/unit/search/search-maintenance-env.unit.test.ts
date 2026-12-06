@@ -21,8 +21,8 @@ const databaseEnv = {
     ENV: 'test',
 };
 
-describe('Search maintenance environment', () => {
-    it('accepts a database and search-only environment without HTTP-service credentials', () => {
+describe('검색 maintenance 환경', () => {
+    it('HTTP 서비스 credential 없이 database와 검색만의 환경을 허용한다', () => {
         const { error, value } = searchMaintenanceEnvValidationSchema.validate({
             ...databaseEnv,
             OPENSEARCH_ENABLED: true,
@@ -36,14 +36,14 @@ describe('Search maintenance environment', () => {
         expect(value).not.toHaveProperty('OPENSEARCH_CURSOR_SECRET');
     });
 
-    it('requires search credentials only when OpenSearch is enabled', () => {
+    it('OpenSearch가 활성일 때만 검색 credential을 요구한다', () => {
         expect(searchMaintenanceEnvValidationSchema.validate(databaseEnv).error).toBeUndefined();
         expect(
             searchMaintenanceEnvValidationSchema.validate({ ...databaseEnv, OPENSEARCH_ENABLED: true }).error?.message
         ).toContain('OPENSEARCH_NODE_URL');
     });
 
-    it('composes search maintenance without importing the HTTP application module', () => {
+    it('HTTP application module을 import하지 않고 검색 maintenance를 구성한다', () => {
         const imports = Reflect.getMetadata(MODULE_METADATA.IMPORTS, SearchMaintenanceAppModule) as unknown[];
 
         expect(imports).toContain(DatabaseModule);

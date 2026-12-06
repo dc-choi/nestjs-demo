@@ -258,7 +258,7 @@ export class FulfillmentService {
 }
 
 /** Entity가 소유한 배송 규칙 위반을 API 오류로 번역한다. */
-function withHttpErrors<T>(transition: () => T): T {
+const withHttpErrors = <T>(transition: () => T): T => {
     try {
         return transition();
     } catch (error: unknown) {
@@ -268,12 +268,12 @@ function withHttpErrors<T>(transition: () => T): T {
         if (error instanceof RangeError) throw new BadRequestException(error.message);
         throw error;
     }
-}
+};
 
-function compareAllocation(
+const compareAllocation = (
     left: { readonly orderItemId: bigint; readonly quantity: number },
     right: { readonly orderItemId: bigint; readonly quantity: number }
-): number {
+): number => {
     if (left.orderItemId !== right.orderItemId) return left.orderItemId < right.orderItemId ? -1 : 1;
     return left.quantity - right.quantity;
-}
+};

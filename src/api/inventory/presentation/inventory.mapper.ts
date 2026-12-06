@@ -4,7 +4,7 @@ import type { InventoryAdjustmentPayload } from '~/api/inventory/presentation/in
 import type { InventoryMovementRecordType } from '~/api/inventory/presentation/inventory-movement-record.type.js';
 import type { InventoryTransitionPayload } from '~/api/inventory/presentation/inventory-transition.payload.js';
 
-export function toInventoryTransitionPayload(result: InventoryTransitionResult): InventoryTransitionPayload {
+export const toInventoryTransitionPayload = (result: InventoryTransitionResult): InventoryTransitionPayload => {
     const { reservation, movement } = result;
     if (reservation.id == null) throw new Error('저장되지 않은 재고 예약입니다.');
 
@@ -21,13 +21,13 @@ export function toInventoryTransitionPayload(result: InventoryTransitionResult):
         },
         movement: movement ? toInventoryMovementType(movement) : null,
     };
-}
+};
 
-export function toInventoryAdjustmentPayload(movement: InventoryMovementEntity): InventoryAdjustmentPayload {
+export const toInventoryAdjustmentPayload = (movement: InventoryMovementEntity): InventoryAdjustmentPayload => {
     return { movement: toInventoryMovementType(movement) };
-}
+};
 
-function toInventoryMovementType(movement: InventoryMovementEntity): InventoryMovementRecordType {
+const toInventoryMovementType = (movement: InventoryMovementEntity): InventoryMovementRecordType => {
     if (movement.id == null) throw new Error('저장되지 않은 재고 원장입니다.');
     return {
         id: movement.id.toString(),
@@ -36,4 +36,4 @@ function toInventoryMovementType(movement: InventoryMovementEntity): InventoryMo
         stockAfter: movement.stockAfter,
         itemSku: movement.itemSku,
     };
-}
+};

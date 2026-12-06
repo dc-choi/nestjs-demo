@@ -104,12 +104,12 @@ export class AuthService {
 }
 
 interface LoginCommand {
-    email: string;
-    password: string;
-    clientIp: string;
+    readonly email: string;
+    readonly password: string;
+    readonly clientIp: string;
 }
 
 interface RefreshTokenCommand {
-    accessToken: string;
-    refreshToken: string;
+    readonly accessToken: string;
+    readonly refreshToken: string;
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ProductReadResult } from '~/api/catalog/application/product-read.result.js';
 import { toProductType } from '~/api/catalog/presentation/product.mapper.js';
 
-describe('product GraphQL mapper', () => {
+describe('상품 GraphQL mapper', () => {
     it('canonical read result를 GraphQL 안전 타입으로 변환한다', () => {
         const product: ProductReadResult = {
             id: 1n,

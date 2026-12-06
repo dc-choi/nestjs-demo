@@ -86,6 +86,14 @@ interface SearchHit {
     _source?: Partial<Record<keyof CandidateDocument, unknown>>;
 }
 
+interface FillPopularParams {
+    readonly version: string;
+    readonly needed: number;
+    readonly purchased: ReadonlySet<string>;
+    readonly interestIds: ReadonlySet<string>;
+    readonly search: (body: Record<string, unknown>) => Promise<CandidateHit[]>;
+}
+
 interface PopularFill {
     selected: Array<{ document: CandidateDocument; popularity: PopularityRow }>;
     purchasedSkipped: number;
@@ -126,23 +134,29 @@ export class RecommendationCandidateService {
             );
         }
         const interestIds = new Set(interest.map(({ document }) => document.productId));
-        const popular = await this.fillPopular(
-            profile.version,
-            CANDIDATE_LIMIT - interest.length,
+        const popular = await this.fillPopular({
+            version: profile.version,
+            needed: CANDIDATE_LIMIT - interest.length,
             purchased,
             interestIds,
-            search
-        );
+            search,
+        });
         const interestPopularity = new Map(
             (await this.profiles.readPopularity(profile.version, [...interestIds])).map((row) => [row.productId, row])
         );
 
         const candidates = [
             ...interest.map(({ document, score }, index) =>
-                toCandidate(document, 'INTEREST', index + 1, score, interestPopularity.get(document.productId))
+                toCandidate({
+                    document,
+                    source: 'INTEREST',
+                    sourceRank: index + 1,
+                    searchScore: score,
+                    popularity: interestPopularity.get(document.productId),
+                })
             ),
             ...popular.selected.map(({ document, popularity }, index) =>
-                toCandidate(document, 'POPULAR', index + 1, null, popularity)
+                toCandidate({ document, source: 'POPULAR', sourceRank: index + 1, searchScore: null, popularity })
             ),
         ];
         return {
@@ -171,13 +185,13 @@ export class RecommendationCandidateService {
      * page, within POPULARITY_READ_LIMIT pages and POPULARITY_ROW_LIMIT rows. The skip counters stop once the
      * selection is full, while the found ratio covers every checked row.
      */
-    private async fillPopular(
-        version: string,
-        needed: number,
-        purchased: ReadonlySet<string>,
-        interestIds: ReadonlySet<string>,
-        search: (body: Record<string, unknown>) => Promise<CandidateHit[]>
-    ): Promise<PopularFill> {
+    private async fillPopular({
+        version,
+        needed,
+        purchased,
+        interestIds,
+        search,
+    }: FillPopularParams): Promise<PopularFill> {
         const fill: PopularFill = {
             selected: [],
             purchasedSkipped: 0,
@@ -260,9 +274,9 @@ export class RecommendationCandidateService {
  * Interest candidates: products in the user's top categories or tags. Each matched term adds its affinity
  * normalized by the strongest affinity of that kind, so `_score` is explainable and has no IDF component.
  */
-export function buildInterestQuery(
+export const buildInterestQuery = (
     profile: Pick<RecommendationProfile, 'categories' | 'tags' | 'purchasedProductIds'>
-): Record<string, unknown> {
+): Record<string, unknown> => {
     const should = [
         ...weightedTerms(
             'categoryIds',
@@ -283,32 +297,43 @@ export function buildInterestQuery(
         query: { bool: { should, minimum_should_match: 1, ...mustNot } },
         sort: [{ _score: 'desc' }, { slug: 'asc' }],
     };
-}
+};
 
 /** Confirms that popular products exist in the read alias, i.e. are currently searchable. */
-export function buildPopularQuery(productIds: readonly string[]): Record<string, unknown> {
+export const buildPopularQuery = (productIds: readonly string[]): Record<string, unknown> => {
     return {
         size: productIds.length,
         track_total_hits: false,
         _source: SOURCE_FIELDS,
         query: { ids: { values: productIds } },
     };
-}
+};
 
-function weightedTerms(field: DocumentField, terms: Array<[value: string, score: number]>): unknown[] {
+const weightedTerms = (
+    field: DocumentField,
+    terms: ReadonlyArray<readonly [value: string, score: number]>
+): unknown[] => {
     const max = Math.max(...terms.map(([, score]) => score));
     return terms.map(([value, score]) => ({
         constant_score: { filter: { term: { [field]: value } }, boost: score / max },
     }));
+};
+
+interface ToCandidateInput {
+    readonly document: CandidateDocument;
+    readonly source: CandidateSource;
+    readonly sourceRank: number;
+    readonly searchScore: number | null;
+    readonly popularity: PopularityRow | undefined;
 }
 
-function toCandidate(
-    document: CandidateDocument,
-    source: CandidateSource,
-    sourceRank: number,
-    searchScore: number | null,
-    popularity: PopularityRow | undefined
-): RecommendationCandidate {
+const toCandidate = ({
+    document,
+    source,
+    sourceRank,
+    searchScore,
+    popularity,
+}: ToCandidateInput): RecommendationCandidate => {
     return {
         ...document,
         source,
@@ -317,9 +342,9 @@ function toCandidate(
         popularityRank: popularity?.popularityRank ?? null,
         buyerCount: popularity?.buyerCount ?? 0,
     };
-}
+};
 
-function toCandidateHit(hit: SearchHit): CandidateHit {
+const toCandidateHit = (hit: SearchHit): CandidateHit => {
     const source = hit._source;
     if (
         typeof hit._id !== 'string' ||
@@ -342,16 +367,16 @@ function toCandidateHit(hit: SearchHit): CandidateHit {
         },
         score: typeof hit._score === 'number' ? hit._score : null,
     };
-}
+};
 
 /** Interest and popular responses both pass here; one product twice means a broken search response. */
-function rejectRepeatedHits(hits: CandidateHit[]): CandidateHit[] {
+const rejectRepeatedHits = (hits: CandidateHit[]): CandidateHit[] => {
     if (new Set(hits.map(({ document }) => document.productId)).size !== hits.length) {
         throw new Error('OpenSearch candidate response repeated a product');
     }
     return hits;
-}
+};
 
-function isStringArray(value: unknown): value is string[] {
+const isStringArray = (value: unknown): value is string[] => {
     return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
-}
+};

@@ -41,10 +41,10 @@ export class PaymentWebhookRecoveryWorker implements OnApplicationBootstrap, Bef
     private async poll(): Promise<void> {
         try {
             const result = await this.relay.drainBatch();
-            if (result.failed > 0) this.logger.warn(`Payment webhook recovery failures: ${JSON.stringify(result)}`);
+            if (result.failed > 0) this.logger.warn({ type: 'PAYMENT WEBHOOK RECOVERY FAILURE', ...result });
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Unknown payment webhook recovery error';
-            this.logger.error(`Payment webhook recovery poll failed: ${message}`);
+            this.logger.error({ type: 'PAYMENT WEBHOOK RECOVERY POLL FAILURE', error: message });
         } finally {
             this.schedule(POLL_INTERVAL_MS);
         }

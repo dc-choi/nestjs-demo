@@ -27,13 +27,13 @@ export const seederOptions: SeederOptions = {
     emit: 'ts',
 };
 
-export function createMigrationMikroOrmOptions(
+export const createMigrationMikroOrmOptions = (
     environment: MikroOrmEnvironment
-): MySqlOptions & Required<Pick<MySqlOptions, 'extensions'>> {
+): MySqlOptions & Required<Pick<MySqlOptions, 'extensions'>> => {
     return {
         ...createMikroOrmCoreOptions(environment),
         replicas: [],
         extensions: [Migrator],
         migrations: migrationsOptions,
     };
-}
+};

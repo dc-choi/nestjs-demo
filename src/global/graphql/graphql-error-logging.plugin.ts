@@ -27,7 +27,11 @@ export const createGraphqlErrorLoggingPlugin = (
                         .map((line) => line.slice(0, 500))
                         .join('\n');
                     logger.error(
-                        `${operationName?.slice(0, 128) || 'anonymous'}: ${INTERNAL_SERVER_ERROR}`,
+                        {
+                            type: 'GRAPHQL INTERNAL SERVER ERROR',
+                            operationName: operationName?.slice(0, 128) || 'anonymous',
+                            code: INTERNAL_SERVER_ERROR,
+                        },
                         frames,
                         'GraphQL'
                     );

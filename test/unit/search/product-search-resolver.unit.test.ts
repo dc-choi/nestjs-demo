@@ -4,8 +4,8 @@ import { ProductSearchService } from '~/api/search/application/product-search.se
 import { ProductSearchInputError } from '~/api/search/domain/product-search-input.error.js';
 import { ProductSearchResolver } from '~/api/search/presentation/product-search.resolver.js';
 
-describe('Product search resolver', () => {
-    it('composes the public Money and hides thumbnails', async () => {
+describe('상품 검색 resolver', () => {
+    it('공개 Money를 조합하고 thumbnail은 숨긴다', async () => {
         const search = vi.fn().mockResolvedValue({
             nodes: [
                 { productId: '1', slug: 'keyboard', name: '키보드', itemId: '11', itemName: '검정', price: 1234.5 },
@@ -35,7 +35,7 @@ describe('Product search resolver', () => {
         [new ProductSearchCursorError('INVALID_SEARCH_CURSOR'), 'INVALID_SEARCH_CURSOR'],
         [new ProductSearchCursorError('SEARCH_CURSOR_EXPIRED'), 'SEARCH_CURSOR_EXPIRED'],
         [new ProductSearchCursorError('SEARCH_CURSOR_MISMATCH'), 'SEARCH_CURSOR_MISMATCH'],
-    ])('maps %s to a 400 response with code %s', async (error, code) => {
+    ])('오류(%s)를 400 응답(코드 %s)으로 변환한다', async (error, code) => {
         const search = vi.fn().mockRejectedValue(error);
         const resolver = new ProductSearchResolver({ search } as unknown as ProductSearchService);
 

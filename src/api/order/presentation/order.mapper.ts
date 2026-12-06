@@ -4,7 +4,7 @@ import { OrderItemType } from '~/api/order/presentation/order-item.type.js';
 import { OrderType } from '~/api/order/presentation/order.type.js';
 import { formatMoneyAmount } from '~/global/graphql/money-amount.js';
 
-export function toOrderType(order: OrderEntity): OrderType {
+export const toOrderType = (order: OrderEntity): OrderType => {
     if (order.id == null || order.createdAt == null) {
         throw new Error('저장되지 않은 주문은 GraphQL 응답으로 변환할 수 없습니다.');
     }
@@ -18,9 +18,9 @@ export function toOrderType(order: OrderEntity): OrderType {
         createdAt: order.createdAt,
         items: order.items.getItems().map((item) => toOrderItemType(item, order.currencyCode)),
     };
-}
+};
 
-function toOrderItemType(item: OrderItemEntity, currencyCode: string): OrderItemType {
+const toOrderItemType = (item: OrderItemEntity, currencyCode: string): OrderItemType => {
     if (item.id == null) throw new Error('저장되지 않은 주문 품목은 GraphQL 응답으로 변환할 수 없습니다.');
     if (!item.snapshot) throw new Error('주문 품목 Snapshot이 없습니다.');
 
@@ -46,8 +46,8 @@ function toOrderItemType(item: OrderItemEntity, currencyCode: string): OrderItem
             selectedOptions: snapshot.selectedOptions.map((option) => ({ ...option })),
         },
     };
-}
+};
 
-function toMoney(amount: string, currencyCode: string) {
+const toMoney = (amount: string, currencyCode: string) => {
     return { amount: formatMoneyAmount(amount), currencyCode };
-}
+};

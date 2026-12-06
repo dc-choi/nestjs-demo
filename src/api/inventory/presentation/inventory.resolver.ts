@@ -39,11 +39,10 @@ export class InventoryResolver {
         @Jwt() jwtPayload: JwtPayload,
         @Args('input') input: RestoreInventoryReservationInput
     ): Promise<InventoryTransitionPayload> {
-        const result = await this.inventoryService.release(
-            jwtPayload,
-            parseGraphqlId(input.reservationId, '재고 예약 ID'),
-            input.idempotencyKey
-        );
+        const result = await this.inventoryService.release(jwtPayload, {
+            reservationId: parseGraphqlId(input.reservationId, '재고 예약 ID'),
+            idempotencyKey: input.idempotencyKey,
+        });
         return toInventoryTransitionPayload(result);
     }
 }

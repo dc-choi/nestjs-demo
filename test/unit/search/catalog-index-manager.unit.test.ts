@@ -10,8 +10,8 @@ import { OpenSearchHttpError } from '~/infra/opensearch/opensearch-http.error.js
 import { OpenSearchHttpClient } from '~/infra/opensearch/opensearch.client.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
-describe('Catalog index manager', () => {
-    it('keeps root and item mappings strict and changes only the named analyzer implementation', () => {
+describe('카탈로그 index manager', () => {
+    it('root와 item mapping은 strict로 유지하고 이름 붙은 analyzer 구현만 바꾼다', () => {
         expect(catalogIndexDefinition.mappings.dynamic).toBe('strict');
         expect(catalogIndexDefinition.mappings.properties.items.dynamic).toBe('strict');
         expect(catalogIndexDefinition.mappings.properties.items.type).toBe('nested');
@@ -21,7 +21,7 @@ describe('Catalog index manager', () => {
         );
     });
 
-    it('uses external product revision and validates every Bulk item', async () => {
+    it('외부 상품 revision을 사용하고 Bulk 항목을 모두 검증한다', async () => {
         const request = vi.fn().mockResolvedValue({
             errors: true,
             items: [
@@ -40,7 +40,7 @@ describe('Catalog index manager', () => {
         expect(options.ndjson).toContain('"version_type":"external"');
     });
 
-    it('moves both aliases in one atomic aliases request after resolving current targets', async () => {
+    it('현재 대상을 확인한 뒤 두 alias를 원자적인 aliases 요청 하나로 옮긴다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ old: { aliases: { 'catalog-products-read': {} } } })
@@ -62,7 +62,7 @@ describe('Catalog index manager', () => {
         });
     });
 
-    it('does not adopt successor aliases when completing a rebuild with a captured target', async () => {
+    it('캡처한 대상으로 rebuild를 마칠 때 후속 alias를 채택하지 않는다', async () => {
         const request = vi.fn().mockRejectedValue(new Error('expected alias no longer exists'));
         const manager = createManager(request);
 
@@ -73,7 +73,7 @@ describe('Catalog index manager', () => {
         expect(request.mock.calls[0].slice(0, 2)).toEqual(['POST', '/_aliases']);
     });
 
-    it('uses external_gte only for an explicit equal-version repair', async () => {
+    it('버전이 같은 repair를 명시한 경우에만 external_gte를 사용한다', async () => {
         const request = vi.fn().mockResolvedValue({
             errors: false,
             items: [{ index: { _id: '1', status: 200 } }],
@@ -88,7 +88,7 @@ describe('Catalog index manager', () => {
         expect(options.ndjson).toContain('"_index":"old-projection"');
     });
 
-    it('keeps a delete error as a Bulk failure even when the result says not_found', async () => {
+    it('결과가 not_found여도 delete 오류는 Bulk 실패로 유지한다', async () => {
         const request = vi.fn().mockResolvedValue({
             errors: true,
             items: [
@@ -113,7 +113,7 @@ describe('Catalog index manager', () => {
         });
     });
 
-    it('reports only version conflicts and missing targets of an external write as convergence candidates', async () => {
+    it('외부 쓰기의 버전 충돌과 대상 누락만 수렴 후보로 보고한다', async () => {
         const target = { indexName: 'old-index', writeAlias: 'old-projection' };
         const request = vi
             .fn()
@@ -133,7 +133,7 @@ describe('Catalog index manager', () => {
         await expect(manager.writeExternal(createDocument('1'), target)).rejects.toBeInstanceOf(CatalogBulkError);
     });
 
-    it('rejects an incomplete queryability response', async () => {
+    it('불완전한 queryability 응답을 거부한다', async () => {
         const request = vi.fn().mockResolvedValue({ timed_out: true, hits: { hits: [] } });
         const manager = createManager(request);
 
@@ -147,7 +147,7 @@ describe('Catalog index manager', () => {
         );
     });
 
-    it('closes the rotated PIT when a scan response has failed shards', async () => {
+    it('scan 응답에 실패한 shard가 있으면 갱신된 PIT를 닫는다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -167,7 +167,7 @@ describe('Catalog index manager', () => {
         expect(request).toHaveBeenLastCalledWith('DELETE', '/_search/point_in_time', { body: { pit_id: 'pit-2' } });
     });
 
-    it('creates a generation-specific write alias and adopts older indexes without moving it', async () => {
+    it('세대별 write alias를 만들고 이전 index를 alias를 옮기지 않고 채택한다', async () => {
         const request = vi.fn().mockResolvedValue({ acknowledged: true });
         const manager = createManager(request);
         await manager.createIndex('old-index');
@@ -177,7 +177,7 @@ describe('Catalog index manager', () => {
         request.mockReset();
         request
             .mockResolvedValueOnce({ 'old-index': {} })
-            .mockRejectedValueOnce(new OpenSearchHttpError(404, {}, 'missing'))
+            .mockRejectedValueOnce(new OpenSearchHttpError({ status: 404, responseBody: {}, message: 'missing' }))
             .mockResolvedValueOnce({ acknowledged: true });
 
         await expect(manager.resolveWriteTarget()).resolves.toEqual({ indexName: 'old-index', writeAlias });
@@ -186,7 +186,7 @@ describe('Catalog index manager', () => {
         });
     });
 
-    it('rejects missing or ambiguous active targets and conflicting projection aliases', async () => {
+    it('활성 대상이 없거나 모호한 경우와 충돌하는 projection alias를 거부한다', async () => {
         const request = vi.fn();
         const manager = createManager(request);
         request.mockResolvedValueOnce({});
@@ -199,16 +199,16 @@ describe('Catalog index manager', () => {
     });
 });
 
-function createManager(request: Mock): CatalogIndexManager {
+const createManager = (request: Mock): CatalogIndexManager => {
     const client = { request } as unknown as OpenSearchHttpClient;
     const config = {
         readAlias: 'catalog-products-read',
         writeAlias: 'catalog-products-write',
     } as OpenSearchConfig;
     return new CatalogIndexManager(client, config);
-}
+};
 
-function createDocument(productId: string) {
+const createDocument = (productId: string) => {
     return {
         schemaVersion: 1 as const,
         productId,
@@ -238,4 +238,4 @@ function createDocument(productId: string) {
             },
         ],
     };
-}
+};

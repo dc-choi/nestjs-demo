@@ -150,7 +150,7 @@ describe('ProductEntity', () => {
     });
 });
 
-function createProduct(): ProductEntity {
+const createProduct = (): ProductEntity => {
     return Object.assign(new ProductEntity(), {
         id: 42n,
         slug: 'basic-shirt',
@@ -162,4 +162,4 @@ function createProduct(): ProductEntity {
         deletedAt: null,
         seller,
     });
-}
+};

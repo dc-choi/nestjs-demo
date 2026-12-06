@@ -49,8 +49,8 @@ const pick = ({ productId, source, sourceRank, searchScore, popularityRank, buye
     buyerCount,
 });
 
-describe('recommendation candidate queries', () => {
-    it('boosts top categories and exact tags by normalized affinity and excludes purchases', () => {
+describe('추천 후보 쿼리', () => {
+    it('정규화한 선호도로 상위 카테고리와 정확히 일치하는 태그를 가중하고 구매한 상품을 제외한다', () => {
         const body = buildInterestQuery({
             categories: [
                 { categoryId: '7', score: 10 },
@@ -86,19 +86,19 @@ describe('recommendation candidate queries', () => {
     });
 });
 
-describe('recommendation candidate service', () => {
+describe('추천 후보 서비스', () => {
     const config = { enabled: true, readAlias: 'rec-read' } as OpenSearchConfig;
 
     /** `popularity` lists product IDs in rank order; `missing` IDs are absent from the read alias. */
-    function setup(
+    const setup = (
         options: {
-            profile?: Partial<RecommendationProfile>;
-            popularity?: string[];
-            interest?: string[];
-            missing?: string[];
-            respond?: (body: any) => unknown;
+            readonly profile?: Partial<RecommendationProfile>;
+            readonly popularity?: readonly string[];
+            readonly interest?: readonly string[];
+            readonly missing?: readonly string[];
+            readonly respond?: (body: any) => unknown;
         } = {}
-    ) {
+    ) => {
         const popularity: PopularityRow[] = (options.popularity ?? []).map((productId, index) => ({
             productId,
             popularityRank: index + 1,
@@ -123,9 +123,9 @@ describe('recommendation candidate service', () => {
             request,
         } as unknown as OpenSearchHttpClient);
         return { service, reader, request };
-    }
+    };
 
-    it('merges interest and searchable popular products and reports what was applied', async () => {
+    it('관심 상품과 검색 가능한 인기 상품을 합치고 적용한 내용을 보고한다', async () => {
         const { service, reader, request } = setup({
             profile: { categories: [{ categoryId: '5', score: 10 }], purchasedProductIds: ['9', '8'] },
             interest: ['1', '7'],
@@ -176,7 +176,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('reads popularity of the resolved active version in one request without history', async () => {
+    it('이력이 없으면 확정한 활성 버전의 인기도를 요청 한 번으로 읽는다', async () => {
         const { service, reader, request } = setup({ profile: { version: 'active-v' }, popularity: ids(1, 220) });
 
         const result = await service.findCandidates('7');
@@ -190,7 +190,7 @@ describe('recommendation candidate service', () => {
         expect(result.diagnostics).toMatchObject({ interestCount: 0, popularCount: 200, shortage: false });
     });
 
-    it('issues the interest query for a tags-only profile', async () => {
+    it('태그만 있는 프로필에도 관심 쿼리를 보낸다', async () => {
         const { service, request } = setup({
             profile: { tags: [{ tag: 'budget', score: 2 }] },
             interest: ['5'],
@@ -211,7 +211,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('reads the next popularity page when popular products are missing', async () => {
+    it('인기 상품이 모자라면 다음 인기도 페이지를 읽는다', async () => {
         const { service, reader } = setup({ popularity: ids(1, 400), missing: ids(1, 10) });
 
         const result = await service.findCandidates('7');
@@ -232,7 +232,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('stops at the popularity read limit and reports the shortage', async () => {
+    it('인기도 읽기 한도에서 멈추고 부족분을 보고한다', async () => {
         const { service } = setup({
             popularity: ids(1, 400),
             missing: [...ids(1, 10), ...ids(201, 5), ...ids(211, 3)],
@@ -250,7 +250,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('stops at the popularity row limit', async () => {
+    it('인기도 행 한도에서 멈춘다', async () => {
         const { service, reader } = setup({
             profile: { purchasedProductIds: ids(1, 900) },
             popularity: ids(1, 2_000),
@@ -269,7 +269,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('reports exhausted or empty popularity as a shortage', async () => {
+    it('인기도를 다 읽었거나 비어 있으면 부족으로 보고한다', async () => {
         const short = setup({ popularity: ids(1, 30) });
         await expect(short.service.findCandidates('7')).resolves.toMatchObject({
             diagnostics: { popularCount: 30, popularityReads: 1, shortage: true },
@@ -282,7 +282,7 @@ describe('recommendation candidate service', () => {
         expect(result.diagnostics).toMatchObject({ popularityReads: 1, shortage: true, openSearchRequests: 0 });
     });
 
-    it('counts skips only until the selection is full', async () => {
+    it('선택이 가득 찰 때까지만 건너뛴 수를 센다', async () => {
         // 199 slots; the page also holds rank 200 and the missing rank 201 for the 2 skips still possible.
         const { service } = setup({
             profile: { categories: [{ categoryId: '5', score: 1 }], purchasedProductIds: ['600'] },
@@ -304,7 +304,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('fills 200 popular products when a user with history gets no interest hits', async () => {
+    it('이력이 있는 사용자가 관심 결과를 얻지 못하면 인기 상품 200개로 채운다', async () => {
         const { service } = setup({
             profile: { categories: [{ categoryId: '5', score: 1 }] },
             interest: [],
@@ -322,7 +322,7 @@ describe('recommendation candidate service', () => {
         });
     });
 
-    it('accepts exactly half of the popular products and a low second page above half overall', async () => {
+    it('인기 상품의 정확히 절반과, 전체로는 절반을 넘는 낮은 두 번째 페이지를 허용한다', async () => {
         const half = setup({ popularity: ids(1, 200), missing: ids(1, 100) });
         await expect(half.service.findCandidates('7')).resolves.toMatchObject({
             diagnostics: { popularCount: 100, popularNotSearchable: 100, popularityReads: 2, shortage: true },
@@ -336,11 +336,11 @@ describe('recommendation candidate service', () => {
     });
 
     it.each([
-        ['none', ids(1, 200), ids(1, 200)],
-        ['fewer than half', ids(1, 200), ids(1, 101)],
+        ['전무', ids(1, 200), ids(1, 200)],
+        ['절반 미만', ids(1, 200), ids(1, 101)],
         // Page 1 finds exactly 100 of 200; page 2 finds 40 of 100, which is 140 of 300 overall.
-        ['fewer than half overall after a second page', ids(1, 300), [...ids(1, 100), ...ids(201, 60)]],
-    ])('fails when the read alias returns %s of the popular products', async (_name, popularity, missing) => {
+        ['두 번째 페이지 이후에도 전체의 절반 미만', ids(1, 300), [...ids(1, 100), ...ids(201, 60)]],
+    ])('read alias가 인기 상품을 충분히 돌려주지 못하면 실패한다 (%s)', async (_name, popularity, missing) => {
         const { service } = setup({ popularity, missing });
 
         await expect(service.findCandidates('7')).rejects.toMatchObject({
@@ -350,15 +350,15 @@ describe('recommendation candidate service', () => {
     });
 
     it.each([
-        ['an HTTP failure', () => Promise.reject(new OpenSearchHttpError(503, null, 'unavailable'))],
-        ['a timed out response', () => ({ ...hits(['1']), timed_out: true })],
-        ['failed shards', () => ({ ...hits(['1']), _shards: { failed: 1 } })],
-        ['a missing hits array', () => ({ timed_out: false })],
         [
-            'a hit outside the document contract',
-            () => ({ hits: { hits: [{ _id: '1', _source: { productId: '2' } }] } }),
+            'HTTP 실패',
+            () => Promise.reject(new OpenSearchHttpError({ status: 503, responseBody: null, message: 'unavailable' })),
         ],
-    ])('reports search unavailable instead of empty candidates on %s', async (_name, respond) => {
+        ['시간 초과된 응답', () => ({ ...hits(['1']), timed_out: true })],
+        ['실패한 shard', () => ({ ...hits(['1']), _shards: { failed: 1 } })],
+        ['누락된 hits 배열', () => ({ timed_out: false })],
+        ['문서 계약을 벗어난 hit', () => ({ hits: { hits: [{ _id: '1', _source: { productId: '2' } }] } })],
+    ])('%s 상황에서는 빈 후보 대신 검색 불가를 보고한다', async (_name, respond) => {
         const { service } = setup({ profile: { tags: [{ tag: 'budget', score: 1 }] }, popularity: ['1'], respond });
 
         await expect(service.findCandidates('7')).rejects.toMatchObject({
@@ -368,9 +368,9 @@ describe('recommendation candidate service', () => {
     });
 
     it.each([
-        ['a purchased product', ['9'], ['9']],
-        ['a duplicate product', [], ['1', '1']],
-    ])('rejects an interest response containing %s', async (_name, purchasedProductIds, interest) => {
+        ['구매한 상품', ['9'], ['9']],
+        ['중복된 상품', [], ['1', '1']],
+    ])('%s 포함 관심 응답을 거부한다', async (_name, purchasedProductIds, interest) => {
         const { service } = setup({
             profile: { tags: [{ tag: 'budget', score: 1 }], purchasedProductIds },
             interest,
@@ -380,7 +380,7 @@ describe('recommendation candidate service', () => {
         await expect(service.findCandidates('7')).rejects.toMatchObject({ code: 'SEARCH_UNAVAILABLE' });
     });
 
-    it('rejects a popular response that repeats a product', async () => {
+    it('상품이 반복되는 인기 응답을 거부한다', async () => {
         const { service } = setup({
             popularity: ['1', '2'],
             respond: (body) => (body.query.ids ? hits(['1', '2', '1']) : hits([])),
@@ -389,7 +389,7 @@ describe('recommendation candidate service', () => {
         await expect(service.findCandidates('7')).rejects.toMatchObject({ code: 'SEARCH_UNAVAILABLE' });
     });
 
-    it('rejects disabled search and invalid user IDs before reading the profile', async () => {
+    it('프로필을 읽기 전에 비활성 검색과 잘못된 사용자 ID를 거부한다', async () => {
         const { service, reader } = setup();
         const disabled = new RecommendationCandidateService(
             reader as unknown as RecommendationProfileReader,
@@ -405,15 +405,15 @@ describe('recommendation candidate service', () => {
     });
 });
 
-describe('recommendation profile reader', () => {
-    function reader(results: unknown[][]) {
+describe('추천 프로필 reader', () => {
+    const reader = (results: readonly (readonly unknown[])[]) => {
         const execute = vi.fn();
         for (const rows of results) execute.mockResolvedValueOnce(rows);
         const orm = { em: { fork: () => ({ execute }) } } as unknown as MikroORM;
         return { profiles: new RecommendationProfileReader(orm), execute };
-    }
+    };
 
-    it('fails when the active or requested version is unavailable', async () => {
+    it('활성 버전이나 요청한 버전을 쓸 수 없으면 실패한다', async () => {
         const missingActive = reader([[]]);
         await expect(missingActive.profiles.load('7')).rejects.toMatchObject({
             code: 'PROFILE_UNAVAILABLE',
@@ -432,7 +432,7 @@ describe('recommendation profile reader', () => {
         ]);
     });
 
-    it('treats a user without rows as having no history and maps top affinities', async () => {
+    it('행이 없는 사용자는 이력이 없다고 보고 상위 선호도를 매핑한다', async () => {
         const version = { version: 'v1', cutoff: '2026-04-01T00:00:00Z', popularity_cutoff: '2026-03-02T00:00:00Z' };
         const empty = reader([[version], [], [], []]);
         await expect(empty.profiles.load('7')).resolves.toEqual(profile({ popularityCutoff: '2026-03-02T00:00:00Z' }));
@@ -453,7 +453,7 @@ describe('recommendation profile reader', () => {
         ]);
     });
 
-    it('reads popularity pages after a rank and popularity of specific products', async () => {
+    it('특정 순위 이후의 인기도 페이지와 특정 상품의 인기도를 읽는다', async () => {
         const { profiles, execute } = reader([
             [{ id: '3', popularity_rank: 11, buyer_count: '7' }],
             [{ id: '5', popularity_rank: 2, buyer_count: 40 }],

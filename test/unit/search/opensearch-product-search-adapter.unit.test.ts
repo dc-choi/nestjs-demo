@@ -8,8 +8,8 @@ import { OpenSearchHttpError } from '~/infra/opensearch/opensearch-http.error.js
 import { OpenSearchHttpClient } from '~/infra/opensearch/opensearch.client.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
-describe('OpenSearch product search adapter', () => {
-    it('does not call OpenSearch when search is disabled', async () => {
+describe('OpenSearch 상품 검색 adapter', () => {
+    it('검색이 비활성이면 OpenSearch를 호출하지 않는다', async () => {
         const request = vi.fn();
         const adapter = new OpenSearchProductSearchAdapter(
             { enabled: false } as OpenSearchConfig,
@@ -23,7 +23,7 @@ describe('OpenSearch product search adapter', () => {
         expect(request).not.toHaveBeenCalled();
     });
 
-    it('opens a PIT, translates the query, and parses search hits', async () => {
+    it('PIT를 열고 쿼리를 변환한 뒤 검색 hit를 파싱한다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -84,9 +84,9 @@ describe('OpenSearch product search adapter', () => {
     });
 
     it.each([
-        ['timeout', { timed_out: true }],
-        ['failed shard', { _shards: { failed: 1 } }],
-    ])('rejects a %s response and closes its rotated PIT', async (_, incomplete) => {
+        ['시간 초과', { timed_out: true }],
+        ['실패한 shard', { _shards: { failed: 1 } }],
+    ])('%s 응답을 거부하고 갱신된 PIT를 닫는다', async (_, incomplete) => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -101,7 +101,7 @@ describe('OpenSearch product search adapter', () => {
         expect(request).toHaveBeenLastCalledWith('DELETE', '/_search/point_in_time', { body: { pit_id: 'pit-2' } });
     });
 
-    it('keeps a caller-owned PIT available after an incomplete response', async () => {
+    it('불완전한 응답 뒤에도 호출자가 소유한 PIT를 계속 사용할 수 있게 둔다', async () => {
         const request = vi.fn().mockResolvedValue({ timed_out: true, hits: { hits: [] } });
         const adapter = new OpenSearchProductSearchAdapter(
             { enabled: true, readAlias: 'catalog-products-read' } as OpenSearchConfig,
@@ -114,7 +114,7 @@ describe('OpenSearch product search adapter', () => {
         expect(request).toHaveBeenCalledTimes(1);
     });
 
-    it('converts unavailable backend errors to an application port error', async () => {
+    it('사용할 수 없는 backend 오류를 application port 오류로 변환한다', async () => {
         const adapter = new OpenSearchProductSearchAdapter(
             { enabled: true, readAlias: 'catalog-products-read' } as OpenSearchConfig,
             { request: vi.fn().mockRejectedValue(new Error('offline')) } as unknown as OpenSearchHttpClient
@@ -123,7 +123,7 @@ describe('OpenSearch product search adapter', () => {
         await expect(adapter.search(searchRequest())).rejects.toBeInstanceOf(ProductSearchUnavailableError);
     });
 
-    it('closes a newly opened PIT when the search request fails', async () => {
+    it('검색 요청이 실패하면 새로 연 PIT를 닫는다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -138,7 +138,7 @@ describe('OpenSearch product search adapter', () => {
         expect(request).toHaveBeenLastCalledWith('DELETE', '/_search/point_in_time', { body: { pit_id: 'pit-1' } });
     });
 
-    it('closes the latest newly opened PIT when response decoding fails', async () => {
+    it('응답 디코딩이 실패하면 가장 최근에 새로 연 PIT를 닫는다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -153,12 +153,14 @@ describe('OpenSearch product search adapter', () => {
         expect(request).toHaveBeenLastCalledWith('DELETE', '/_search/point_in_time', { body: { pit_id: 'pit-2' } });
     });
 
-    it('reports an expired caller-owned PIT as an expired session without closing it', async () => {
-        const request = vi
-            .fn()
-            .mockRejectedValue(
-                new OpenSearchHttpError(404, { error: { type: 'search_context_missing_exception' } }, 'expired')
-            );
+    it('만료된 호출자 소유 PIT는 닫지 않고 만료된 세션으로 보고한다', async () => {
+        const request = vi.fn().mockRejectedValue(
+            new OpenSearchHttpError({
+                status: 404,
+                responseBody: { error: { type: 'search_context_missing_exception' } },
+                message: 'expired',
+            })
+        );
         const adapter = new OpenSearchProductSearchAdapter(
             { enabled: true, readAlias: 'catalog-products-read' } as OpenSearchConfig,
             { request } as unknown as OpenSearchHttpClient
@@ -170,7 +172,7 @@ describe('OpenSearch product search adapter', () => {
         expect(request).toHaveBeenCalledTimes(1);
     });
 
-    it('does not close a caller-owned PIT after a retriable search failure', async () => {
+    it('재시도할 수 있는 검색 실패 뒤에는 호출자 소유 PIT를 닫지 않는다', async () => {
         const request = vi.fn().mockRejectedValue(new Error('offline'));
         const adapter = new OpenSearchProductSearchAdapter(
             { enabled: true, readAlias: 'catalog-products-read' } as OpenSearchConfig,
@@ -183,7 +185,7 @@ describe('OpenSearch product search adapter', () => {
         expect(request).toHaveBeenCalledTimes(1);
     });
 
-    it('closes a rotated continuation PIT when decoding fails before its ID can be returned', async () => {
+    it('ID를 반환하기 전에 디코딩이 실패하면 갱신된 continuation PIT를 닫는다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'rotated-pit', hits: { hits: [{ _source: { productId: 1 } }] } })
@@ -201,7 +203,7 @@ describe('OpenSearch product search adapter', () => {
         });
     });
 
-    it('does not parse the extra sentinel hit', async () => {
+    it('추가 sentinel hit는 파싱하지 않는다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -225,8 +227,8 @@ describe('OpenSearch product search adapter', () => {
     });
 });
 
-describe('OpenSearch product ID search for relevance evaluation', () => {
-    it('reads top product IDs from an explicit alias without partial results and closes the PIT', async () => {
+describe('관련도 평가를 위한 OpenSearch 상품 ID 검색', () => {
+    it('명시한 alias에서 부분 결과 없이 상위 상품 ID를 읽고 PIT를 닫는다', async () => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -256,9 +258,9 @@ describe('OpenSearch product ID search for relevance evaluation', () => {
     });
 
     it.each([
-        ['timeout', { timed_out: true }],
-        ['failed shard', { _shards: { failed: 1 } }],
-    ])('rejects a %s response and closes its rotated PIT', async (_, incomplete) => {
+        ['시간 초과', { timed_out: true }],
+        ['실패한 shard', { _shards: { failed: 1 } }],
+    ])('%s 응답을 거부하고 갱신된 PIT를 닫는다', async (_, incomplete) => {
         const request = vi
             .fn()
             .mockResolvedValueOnce({ pit_id: 'pit-1' })
@@ -276,7 +278,15 @@ describe('OpenSearch product ID search for relevance evaluation', () => {
     });
 });
 
-function productHit({ productId, itemId, sort }: { productId: string; itemId: string; sort: string[] }) {
+const productHit = ({
+    productId,
+    itemId,
+    sort,
+}: {
+    readonly productId: string;
+    readonly itemId: string;
+    readonly sort: readonly string[];
+}) => {
     return {
         _source: { productId, slug: 'keyboard', name: '키보드' },
         sort,
@@ -288,12 +298,12 @@ function productHit({ productId, itemId, sort }: { productId: string; itemId: st
             },
         },
     };
-}
+};
 
-function searchRequest(): ProductSearchBackendRequest {
+const searchRequest = (): ProductSearchBackendRequest => {
     return {
         input: canonicalizeProductSearchInput({ first: 2 }),
         sessionId: null,
         searchAfter: null,
     };
-}
+};

@@ -65,6 +65,14 @@ const snapshotPopulate = [
     'tags',
 ] as const;
 
+interface PersistSnapshotParams {
+    readonly tx: EntityManager;
+    readonly product: ProductEntity;
+    readonly changedByMemberId: bigint;
+    readonly changeType: ProductSnapshotChangeType;
+    readonly reason?: string | null;
+}
+
 @Injectable()
 export class ProductCommandService {
     constructor(
@@ -87,7 +95,13 @@ export class ProductCommandService {
             tx.persist(product);
             await tx.flush();
 
-            this.persistSnapshot(tx, product, actor.memberId, ProductSnapshotChangeType.CREATE, command.reason);
+            this.persistSnapshot({
+                tx,
+                product,
+                changedByMemberId: actor.memberId,
+                changeType: ProductSnapshotChangeType.CREATE,
+                reason: command.reason,
+            });
             this.writeEffects.recordChange(tx, product);
             await tx.flush();
 
@@ -119,7 +133,13 @@ export class ProductCommandService {
             product.assertSaleableWhenActive();
             product.advanceRevision();
 
-            this.persistSnapshot(tx, product, actor.memberId, ProductSnapshotChangeType.UPDATE, command.reason);
+            this.persistSnapshot({
+                tx,
+                product,
+                changedByMemberId: actor.memberId,
+                changeType: ProductSnapshotChangeType.UPDATE,
+                reason: command.reason,
+            });
             this.writeEffects.recordChange(tx, product);
             await tx.flush();
 
@@ -139,7 +159,13 @@ export class ProductCommandService {
             product.close();
             product.advanceRevision();
 
-            this.persistSnapshot(tx, product, actor.memberId, ProductSnapshotChangeType.DELETE, command.reason);
+            this.persistSnapshot({
+                tx,
+                product,
+                changedByMemberId: actor.memberId,
+                changeType: ProductSnapshotChangeType.DELETE,
+                reason: command.reason,
+            });
             this.writeEffects.recordChange(tx, product);
             await tx.flush();
 
@@ -180,7 +206,13 @@ export class ProductCommandService {
             product.assertSaleableWhenActive();
             product.advanceRevision();
 
-            this.persistSnapshot(tx, product, actor.memberId, ProductSnapshotChangeType.UPDATE, command.reason);
+            this.persistSnapshot({
+                tx,
+                product,
+                changedByMemberId: actor.memberId,
+                changeType: ProductSnapshotChangeType.UPDATE,
+                reason: command.reason,
+            });
             this.writeEffects.recordChange(tx, product);
             await tx.flush();
 
@@ -216,7 +248,13 @@ export class ProductCommandService {
             product.assertSaleableWhenActive();
             product.advanceRevision();
 
-            this.persistSnapshot(tx, product, actor.memberId, ProductSnapshotChangeType.RESTORE, command.reason);
+            this.persistSnapshot({
+                tx,
+                product,
+                changedByMemberId: actor.memberId,
+                changeType: ProductSnapshotChangeType.RESTORE,
+                reason: command.reason,
+            });
             this.writeEffects.recordChange(tx, product);
             await tx.flush();
 
@@ -293,13 +331,7 @@ export class ProductCommandService {
         }
     }
 
-    private persistSnapshot(
-        tx: EntityManager,
-        product: ProductEntity,
-        changedByMemberId: bigint,
-        changeType: ProductSnapshotChangeType,
-        reason?: string | null
-    ): void {
+    private persistSnapshot({ tx, product, changedByMemberId, changeType, reason }: PersistSnapshotParams): void {
         const snapshot = Object.assign(new ProductSnapshotEntity(), {
             product,
             revision: product.revision,
@@ -314,30 +346,30 @@ export class ProductCommandService {
     }
 }
 
-function normalizeReason(reason?: string | null): string | null {
+const normalizeReason = (reason?: string | null): string | null => {
     if (reason === null || reason === undefined) return null;
     if (typeof reason !== 'string') throw invalidChange('변경 사유가 문자열이어야 합니다.');
 
     const normalized = reason.trim();
     if (normalized.length > PRODUCT_REASON_MAX_LENGTH) throw invalidChange('변경 사유가 너무 깁니다.');
     return normalized || null;
-}
+};
 
-function assertPositiveRevision(revision: number, field: string): void {
+const assertPositiveRevision = (revision: number, field: string): void => {
     if (!Number.isSafeInteger(revision) || revision < 1) {
         throw invalidChange(`${field}이(가) 양의 정수여야 합니다.`);
     }
-}
+};
 
-function invalidChange(message: string): BadRequestException {
+const invalidChange = (message: string): BadRequestException => {
     return new BadRequestException(new InvalidProductChange(message));
-}
+};
 
-function toWriteResult(product: ProductEntity): ProductWriteResult {
+const toWriteResult = (product: ProductEntity): ProductWriteResult => {
     return {
         productId: product.id,
         revision: product.revision,
         status: product.status,
         deletedAt: product.deletedAt,
     };
-}
+};

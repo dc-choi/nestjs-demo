@@ -8,7 +8,7 @@ import { CatalogMaintenanceError } from './catalog-maintenance.error.js';
 import { randomUUID } from 'node:crypto';
 
 /** Hold a shared admission lock until the catalog transaction or projection finishes. */
-export async function assertCatalogWritable(em: EntityManager): Promise<void> {
+export const assertCatalogWritable = async (em: EntityManager): Promise<void> => {
     if (!em.isInTransaction()) throw new Error('Catalog admission requires a transaction');
     let gate: { owner_token: string | null } | undefined;
     try {
@@ -29,7 +29,7 @@ export async function assertCatalogWritable(em: EntityManager): Promise<void> {
     }
     if (!gate) throw new Error('Catalog maintenance row is missing; apply database migrations');
     if (gate.owner_token !== null) throw new CatalogMaintenanceError();
-}
+};
 
 @Injectable()
 export class CatalogMaintenanceService {
@@ -90,8 +90,8 @@ export class CatalogMaintenanceService {
     }
 }
 
-function isLockUnavailable(error: unknown): boolean {
+const isLockUnavailable = (error: unknown): boolean => {
     if (!error || typeof error !== 'object') return false;
     const { code, errno, cause } = error as { code?: string; errno?: number; cause?: unknown };
     return code === 'ER_LOCK_NOWAIT' || errno === 3572 || (cause !== undefined && isLockUnavailable(cause));
-}
+};

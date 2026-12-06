@@ -6,8 +6,8 @@ import {
     runWithRequestContext,
 } from '~/global/common/context/request-context.middleware.js';
 
-describe('request context', () => {
-    it('keeps concurrent asynchronous request IDs isolated', async () => {
+describe('요청 컨텍스트', () => {
+    it('동시에 비동기로 실행되는 요청 ID를 서로 격리한다', async () => {
         const readAfterYield = (requestId: string) =>
             runWithRequestContext(requestId, async () => {
                 await Promise.resolve();
@@ -21,7 +21,7 @@ describe('request context', () => {
         expect(getCurrentRequestId()).toBeUndefined();
     });
 
-    it('continues an upstream request ID through the response and handler', () => {
+    it('상위에서 받은 요청 ID를 응답과 핸들러까지 이어 준다', () => {
         const headers = new Map<string, unknown>();
         const request = { header: () => 'upstream-request' } as unknown as Request;
         const response = {
@@ -39,7 +39,7 @@ describe('request context', () => {
         expect(nextCalls).toBe(1);
     });
 
-    it('creates a request ID when the upstream header is absent', () => {
+    it('상위 헤더가 없으면 요청 ID를 새로 만든다', () => {
         const headers = new Map<string, unknown>();
         const request = { header: () => undefined } as unknown as Request;
         const response = {

@@ -4,9 +4,9 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { SearchSortValue } from '~/api/search/domain/product-search.query.js';
 
 export interface DecodedSearchCursor {
-    sessionId: string;
-    sortValues: SearchSortValue[];
-    fingerprint: string;
+    readonly sessionId: string;
+    readonly sortValues: readonly SearchSortValue[];
+    readonly fingerprint: string;
 }
 
 const CURSOR_VERSION = 1;
@@ -22,26 +22,34 @@ interface SearchCursorPayload {
     e: number;
 }
 
-export function encodeSearchCursor(
-    sessionId: string,
-    sortValues: SearchSortValue[],
-    fingerprint: string,
-    secret: string,
-    now = Date.now()
-): string {
+export interface EncodeSearchCursorInput {
+    readonly sessionId: string;
+    readonly sortValues: readonly SearchSortValue[];
+    readonly fingerprint: string;
+    readonly secret: string;
+    readonly now?: number;
+}
+
+export const encodeSearchCursor = ({
+    sessionId,
+    sortValues,
+    fingerprint,
+    secret,
+    now = Date.now(),
+}: EncodeSearchCursorInput): string => {
     const payload: SearchCursorPayload = {
         v: CURSOR_VERSION,
         p: sessionId,
-        s: sortValues,
+        s: [...sortValues],
         f: fingerprint,
         e: now + CURSOR_TTL_MS,
     };
     const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
     const signature = signCursor(encoded, secret);
     return `${encoded}.${signature}`;
-}
+};
 
-export function decodeSearchCursor(cursor: string, secret: string, now = Date.now()): DecodedSearchCursor {
+export const decodeSearchCursor = (cursor: string, secret: string, now = Date.now()): DecodedSearchCursor => {
     if (cursor.length > MAX_CURSOR_LENGTH) invalidCursor();
     const parts = cursor.split('.');
     if (parts.length !== 2 || !parts[0] || !parts[1]) invalidCursor();
@@ -61,17 +69,17 @@ export function decodeSearchCursor(cursor: string, secret: string, now = Date.no
     if (!isSearchCursorPayload(payload)) invalidCursor();
     if (payload.e <= now) throw new ProductSearchCursorError('SEARCH_CURSOR_EXPIRED');
     return { sessionId: payload.p, sortValues: payload.s, fingerprint: payload.f };
-}
+};
 
-export function assertSearchCursorFingerprint(cursor: DecodedSearchCursor, fingerprint: string): void {
+export const assertSearchCursorFingerprint = (cursor: DecodedSearchCursor, fingerprint: string): void => {
     if (cursor.fingerprint !== fingerprint) throw new ProductSearchCursorError('SEARCH_CURSOR_MISMATCH');
-}
+};
 
-function signCursor(encodedPayload: string, secret: string): string {
+const signCursor = (encodedPayload: string, secret: string): string => {
     return createHmac('sha256', secret).update(encodedPayload).digest('base64url');
-}
+};
 
-function isSearchCursorPayload(value: unknown): value is SearchCursorPayload {
+const isSearchCursorPayload = (value: unknown): value is SearchCursorPayload => {
     if (!value || typeof value !== 'object') return false;
     const candidate = value as Partial<SearchCursorPayload>;
     return (
@@ -91,8 +99,8 @@ function isSearchCursorPayload(value: unknown): value is SearchCursorPayload {
                 entry === null || typeof entry === 'string' || (typeof entry === 'number' && Number.isFinite(entry))
         )
     );
-}
+};
 
-function invalidCursor(): never {
+const invalidCursor: () => never = () => {
     throw new ProductSearchCursorError('INVALID_SEARCH_CURSOR');
-}
+};

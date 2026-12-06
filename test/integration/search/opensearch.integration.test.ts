@@ -14,7 +14,7 @@ import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
 const describeOpenSearch = process.env.OPENSEARCH_INTEGRATION === '1' ? describe : describe.skip;
 
-describeOpenSearch('OpenSearch catalog integration', () => {
+describeOpenSearch('OpenSearch 카탈로그 통합', () => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const indexName = createCatalogIndexName(`integration-${suffix}`);
     const noriIndexName = createCatalogIndexName(`integration-nori-${suffix}`, 'nori');
@@ -37,7 +37,7 @@ describeOpenSearch('OpenSearch catalog integration', () => {
         await Promise.all([manager.deleteIndex(indexName), manager.deleteIndex(noriIndexName)]);
     });
 
-    it('verifies health, Nori, strict mapping, Bulk items, aliases and nested search', async () => {
+    it('health, Nori, strict mapping, Bulk 항목, alias, nested 검색을 검증한다', async () => {
         const health = new SearchHealthService(config, client);
         await expect(health.check()).resolves.toMatchObject({ enabled: true, reachable: true });
         const plugins = await client.request<Array<{ component?: string }>>('GET', '/_cat/plugins', {
@@ -119,7 +119,7 @@ describeOpenSearch('OpenSearch catalog integration', () => {
         await expect(manager.getDocument(config.writeAlias, '2')).resolves.toBeNull();
     });
 
-    it('keeps writes on their admitted generation after cutover and fails closed after its removal', async () => {
+    it('cutover 뒤에도 쓰기를 허용된 세대에 유지하고 그 세대가 제거되면 닫힌 채로 실패한다', async () => {
         const retiredIndex = createCatalogIndexName(`retired-${suffix}`);
         const activeIndex = createCatalogIndexName(`active-${suffix}`);
         try {
@@ -146,7 +146,7 @@ describeOpenSearch('OpenSearch catalog integration', () => {
     });
 });
 
-function createDocument(productId: string): ProductSearchDocument {
+const createDocument = (productId: string): ProductSearchDocument => {
     return {
         schemaVersion: 1,
         productId,
@@ -176,4 +176,4 @@ function createDocument(productId: string): ProductSearchDocument {
             },
         ],
     };
-}
+};

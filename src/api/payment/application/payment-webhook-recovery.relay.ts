@@ -9,11 +9,11 @@ const MAX_RECOVERY_ATTEMPTS = 10;
 const LEASE_MILLISECONDS = 30_000;
 
 interface ClaimedWebhookEvent {
-    id: bigint;
-    provider: string;
-    providerEventId: string;
-    retryCount: number;
-    leaseToken: string;
+    readonly id: bigint;
+    readonly provider: string;
+    readonly providerEventId: string;
+    readonly retryCount: number;
+    readonly leaseToken: string;
 }
 
 interface WebhookRow {
@@ -173,10 +173,10 @@ export class PaymentWebhookRecoveryRelay {
     }
 }
 
-function retryDelayMilliseconds(retryCount: number): number {
+const retryDelayMilliseconds = (retryCount: number): number => {
     return Math.min(60_000, 1_000 * 2 ** Math.min(retryCount - 1, 6));
-}
+};
 
-function describeError(error: unknown): string {
+const describeError = (error: unknown): string => {
     return error instanceof Error ? `${error.name}: ${error.message}`.slice(0, 1_000) : 'Webhook recovery failed';
-}
+};

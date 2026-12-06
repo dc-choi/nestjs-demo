@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ItemOptionValueEntity } from '~/api/catalog/domain/entity/item-option-value.entity.js';
 import { databaseEntities } from '~/infra/database/entities.js';
 
-describe('Catalog entity metadata', () => {
+describe('카탈로그 entity metadata', () => {
     const orm = new MikroORM({
         driver: MySqlDriver,
         entities: [...databaseEntities],

@@ -34,9 +34,19 @@ export interface OrderExpirationBatchResult {
     }[];
 }
 
+export interface ExpireReservationCommand {
+    readonly reservationId: bigint;
+    readonly idempotencyKey: string;
+}
+
 interface ExpirationActor {
     readonly type: OrderActorType;
     readonly id: string | null;
+}
+
+interface ExpireOrderByReservationParams extends ExpireReservationCommand {
+    readonly actor: ExpirationActor;
+    readonly now: Date;
 }
 
 const MAX_EXPIRATION_BATCH_SIZE = 500;
@@ -58,19 +68,18 @@ export class OrderExpirationService {
 
     async expire(
         jwtPayload: JwtPayload,
-        reservationId: bigint,
-        idempotencyKey: string,
+        { reservationId, idempotencyKey }: ExpireReservationCommand,
         now = new Date()
     ): Promise<InventoryTransitionResult> {
         if (jwtPayload.role !== MemberRole.ADMIN) throw new ForbiddenException('재고 예약 만료 권한이 없습니다.');
         this.assertIdempotencyKey(idempotencyKey);
 
-        return this.expireOrderByReservation(
+        return this.expireOrderByReservation({
             reservationId,
             idempotencyKey,
-            { type: OrderActorType.MEMBER, id: jwtPayload.memberId.toString() },
-            now
-        );
+            actor: { type: OrderActorType.MEMBER, id: jwtPayload.memberId.toString() },
+            now,
+        });
     }
 
     async expireDueBatch(limit = 100, now = new Date()): Promise<OrderExpirationBatchResult> {
@@ -102,12 +111,12 @@ export class OrderExpirationService {
         const failures: { orderId: string; reservationId: string; message: string }[] = [];
         for (const [orderId, reservation] of firstReservationByOrder) {
             try {
-                await this.expireOrderByReservation(
-                    reservation.id,
-                    this.expirationBatchKey(orderId),
-                    { type: OrderActorType.SYSTEM, id: null },
-                    now
-                );
+                await this.expireOrderByReservation({
+                    reservationId: reservation.id,
+                    idempotencyKey: this.expirationBatchKey(orderId),
+                    actor: { type: OrderActorType.SYSTEM, id: null },
+                    now,
+                });
                 expiredOrders += 1;
             } catch (error: unknown) {
                 if (!(error instanceof ConflictException) && !(error instanceof NotFoundException)) throw error;
@@ -123,12 +132,12 @@ export class OrderExpirationService {
     }
 
     @Transactional()
-    private async expireOrderByReservation(
-        reservationId: bigint,
-        idempotencyKey: string,
-        actor: ExpirationActor,
-        now: Date
-    ): Promise<InventoryTransitionResult> {
+    private async expireOrderByReservation({
+        reservationId,
+        idempotencyKey,
+        actor,
+        now,
+    }: ExpireOrderByReservationParams): Promise<InventoryTransitionResult> {
         const discovered = await this.reservationRepository.findOne(
             { id: reservationId },
             { populate: ['orderItem.order'], connectionType: 'write' }

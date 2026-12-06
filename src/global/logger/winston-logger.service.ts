@@ -41,7 +41,7 @@ export class WinstonLoggerService implements LoggerService {
         return this.write('fatal', message, optionalParams);
     }
 
-    private write(nestLevel: LogLevel, message: unknown, optionalParams: unknown[]) {
+    private write(nestLevel: LogLevel, message: unknown, optionalParams: readonly unknown[]) {
         const level = toWinstonLevel(nestLevel);
         const params = [...optionalParams];
         let context: string | undefined;

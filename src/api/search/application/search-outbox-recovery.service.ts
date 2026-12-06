@@ -26,15 +26,15 @@ export interface SearchOutboxDeadLetter {
 }
 
 export interface SearchOutboxDeadLetterInspectionOptions {
-    productId?: bigint;
-    limit?: number;
+    readonly productId?: bigint;
+    readonly limit?: number;
 }
 
 export interface SearchOutboxDeadLetterRetryOptions {
-    ids?: readonly bigint[];
-    productId?: bigint;
-    limit?: number;
-    reason: string;
+    readonly ids?: readonly bigint[];
+    readonly productId?: bigint;
+    readonly limit?: number;
+    readonly reason: string;
 }
 
 @Injectable()
@@ -96,7 +96,7 @@ export class SearchOutboxRecoveryService {
 
 type RetryTarget = { kind: 'ids'; ids: readonly bigint[] } | { kind: 'product'; productId: bigint; limit: number };
 
-function validateRetryTarget(options: SearchOutboxDeadLetterRetryOptions): RetryTarget {
+const validateRetryTarget = (options: SearchOutboxDeadLetterRetryOptions): RetryTarget => {
     const hasIds = options.ids !== undefined;
     const hasProductId = options.productId !== undefined;
     if (hasIds === hasProductId) {
@@ -119,9 +119,9 @@ function validateRetryTarget(options: SearchOutboxDeadLetterRetryOptions): Retry
         productId: validateId(options.productId!, 'product id'),
         limit: validateLimit(options.limit, 'retry limit'),
     };
-}
+};
 
-async function selectDeadLettersForRetry(tx: EntityManager, target: RetryTarget): Promise<DeadLetterRow[]> {
+const selectDeadLettersForRetry = async (tx: EntityManager, target: RetryTarget): Promise<DeadLetterRow[]> => {
     if (target.kind === 'ids') {
         return tx.execute<DeadLetterRow[]>(
             `SELECT id, product_id, product_revision, attempts, last_error, created_at
@@ -142,9 +142,9 @@ async function selectDeadLettersForRetry(tx: EntityManager, target: RetryTarget)
             FOR UPDATE`,
         [target.productId.toString(), target.limit]
     );
-}
+};
 
-async function insertRetryAudit(tx: EntityManager, rows: readonly DeadLetterRow[], reason: string): Promise<void> {
+const insertRetryAudit = async (tx: EntityManager, rows: readonly DeadLetterRow[], reason: string): Promise<void> => {
     const placeholders = rows.map(() => '(?, ?, ?, ?, ?, ?)').join(', ');
     const params = rows.flatMap((row) => [
         toBigInt(row.id, 'outbox id').toString(),
@@ -161,9 +161,9 @@ async function insertRetryAudit(tx: EntityManager, rows: readonly DeadLetterRow[
         params,
         'run'
     );
-}
+};
 
-function toDeadLetter(row: DeadLetterRow): SearchOutboxDeadLetter {
+const toDeadLetter = (row: DeadLetterRow): SearchOutboxDeadLetter => {
     const createdAt = row.created_at instanceof Date ? row.created_at : new Date(String(row.created_at));
     if (Number.isNaN(createdAt.getTime())) throw new Error('Invalid outbox created at');
     return {
@@ -174,25 +174,25 @@ function toDeadLetter(row: DeadLetterRow): SearchOutboxDeadLetter {
         lastError: toNullableString(row.last_error, 'outbox last error'),
         createdAt,
     };
-}
+};
 
-function validateLimit(value: number, field: string): number {
+const validateLimit = (value: number, field: string): number => {
     if (!Number.isInteger(value) || value < 1 || value > MAX_INSPECTION_LIMIT) {
         throw new Error(`Search outbox ${field} must be between 1 and ${MAX_INSPECTION_LIMIT}`);
     }
     return value;
-}
+};
 
-function validateReason(value: string): string {
+const validateReason = (value: string): string => {
     if (typeof value !== 'string') throw new Error('Search outbox retry reason must be a string');
     const normalized = value.trim();
     if (normalized.length === 0 || normalized.length > MAX_REASON_LENGTH) {
         throw new Error(`Search outbox retry reason must be between 1 and ${MAX_REASON_LENGTH} characters`);
     }
     return normalized;
-}
+};
 
-function validateId(value: bigint, field: string): bigint {
+const validateId = (value: bigint, field: string): bigint => {
     if (typeof value !== 'bigint' || value < 1n) throw new Error(`Invalid ${field}`);
     return value;
-}
+};

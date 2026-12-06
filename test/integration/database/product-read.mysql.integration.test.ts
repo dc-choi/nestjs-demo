@@ -25,15 +25,15 @@ import { databaseEntities } from '~/infra/database/entities.js';
 const describeMySql = process.env.MYSQL_INTEGRATION === '1' ? describe : describe.skip;
 
 interface CatalogFixture {
-    actor: JwtPayload;
-    productId: bigint;
-    revision: number;
-    name: string;
-    tags: string[];
-    catalog: Omit<ReplaceProductCatalogCommand, 'expectedRevision' | 'productId'>;
+    readonly actor: JwtPayload;
+    readonly productId: bigint;
+    readonly revision: number;
+    readonly name: string;
+    readonly tags: readonly string[];
+    readonly catalog: Omit<ReplaceProductCatalogCommand, 'expectedRevision' | 'productId'>;
 }
 
-describeMySql('Product read MySQL integration', () => {
+describeMySql('상품 조회 MySQL 통합', () => {
     let orm: CoreMikroORM<MySqlDriver> | undefined;
 
     beforeAll(async () => {
@@ -59,7 +59,7 @@ describeMySql('Product read MySQL integration', () => {
         await orm?.close(true);
     });
 
-    it('large catalog collections avoid join multiplication and retain one MySQL snapshot across child loads', async () => {
+    it('큰 카탈로그 컬렉션은 join 곱셈을 피하고 하위 로딩 전반에서 MySQL snapshot 하나를 유지한다', async () => {
         const fixture = await createFixture(orm!.em.fork());
         const connection = orm!.em.getConnection();
         const execute = connection.execute.bind(connection);
@@ -69,6 +69,7 @@ describeMySql('Product read MySQL integration', () => {
         let readTransaction: unknown;
         let concurrentWrite: Promise<void> | undefined;
 
+        // eslint-disable-next-line no-restricted-syntax -- Connection.execute 시그니처가 인자 4개를 강제한다
         const executeSpy = vi.spyOn(connection, 'execute').mockImplementation(async (query, params, method, ctx) => {
             const result = await execute(query, params, method, ctx);
             const sql = typeof query === 'string' ? query : '';
@@ -130,7 +131,7 @@ describeMySql('Product read MySQL integration', () => {
     }, 30_000);
 });
 
-async function createFixture(em: EntityManager): Promise<CatalogFixture> {
+const createFixture = async (em: EntityManager): Promise<CatalogFixture> => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const seller = Object.assign(new MemberEntity(), {
         name: 'Product Read Integration Seller',
@@ -210,9 +211,9 @@ async function createFixture(em: EntityManager): Promise<CatalogFixture> {
         tags,
         catalog: { ...catalog, items: catalog.items.map((item) => ({ ...item, id: idBySku.get(item.sku!)! })) },
     };
-}
+};
 
-async function replaceCatalogAfterRootRead(orm: CoreMikroORM<MySqlDriver>, fixture: CatalogFixture): Promise<void> {
+const replaceCatalogAfterRootRead = async (orm: CoreMikroORM<MySqlDriver>, fixture: CatalogFixture): Promise<void> => {
     const commands = new ProductCommandService(orm.em.fork(), catalogSearchWriteEffects);
     await commands.replaceCatalog(fixture.actor, {
         productId: fixture.productId,
@@ -221,16 +222,16 @@ async function replaceCatalogAfterRootRead(orm: CoreMikroORM<MySqlDriver>, fixtu
         tags: ['changed-after-root-read', fixture.tags[1]],
         reason: 'MYSQL_INTEGRATION_PRODUCT_READ_CONCURRENT_REPLACE',
     });
-}
+};
 
-function isCurrentProductRootQuery(query: string): boolean {
+const isCurrentProductRootQuery = (query: string): boolean => {
     return /from `products` as `p\d+`/i.test(query) && /`p\d+`\.`id` = \?/i.test(query);
-}
+};
 
-function isSelectQuery(query: string): boolean {
+const isSelectQuery = (query: string): boolean => {
     return /^select /i.test(query.trim());
-}
+};
 
-function queryRowCount(result: unknown): number | undefined {
+const queryRowCount = (result: unknown): number | undefined => {
     return Array.isArray(result) ? result.length : undefined;
-}
+};

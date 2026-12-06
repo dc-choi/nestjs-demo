@@ -29,7 +29,7 @@ import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 const enabled = process.env.MYSQL_INTEGRATION === '1' && process.env.OPENSEARCH_INTEGRATION === '1';
 const describePipeline = enabled ? describe : describe.skip;
 
-describePipeline('MySQL to OpenSearch catalog pipeline integration', () => {
+describePipeline('MySQL에서 OpenSearch까지의 카탈로그 파이프라인 통합', () => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const config = {
         enabled: true,
@@ -79,7 +79,7 @@ describePipeline('MySQL to OpenSearch catalog pipeline integration', () => {
         }
     });
 
-    it('rebuilds, relays a committed catalog change and reconciles with no differences', async () => {
+    it('rebuild하고, 커밋된 카탈로그 변경을 relay하며, 차이 없이 reconcile한다', async () => {
         const em = orm!.em.fork({ useContext: true });
         const seller = Object.assign(new MemberEntity(), {
             name: 'Search Pipeline Seller',

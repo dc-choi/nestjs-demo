@@ -11,6 +11,23 @@ import { projectCatalogProduct } from '~/api/search/domain/catalog-projector.js'
 import { ProductSearchDocument, isIndexedDocumentCurrent } from '~/api/search/domain/product-search.document.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
+export interface CatalogRebuildOptions {
+    readonly buildId?: string;
+    readonly batchSize?: number;
+    readonly analyzer?: CatalogAnalyzer;
+    readonly activate?: boolean;
+    readonly evaluationAlias?: string;
+    readonly resumeMaintenance?: boolean;
+}
+
+interface BuildIndexParams {
+    readonly indexName: string;
+    readonly batchSize: number;
+    readonly analyzer: CatalogAnalyzer;
+    readonly evaluationAlias: string | null;
+    readonly activation?: { readonly aliases: CatalogAliasTargets; readonly assertOwnership: () => Promise<void> };
+}
+
 export interface CatalogRebuildResult {
     indexName: string;
     indexedDocuments: number;
@@ -29,16 +46,7 @@ export class CatalogRebuildService {
         private readonly reconciliation: SearchReconciliationService
     ) {}
 
-    async rebuild(
-        options: {
-            buildId?: string;
-            batchSize?: number;
-            analyzer?: CatalogAnalyzer;
-            activate?: boolean;
-            evaluationAlias?: string;
-            resumeMaintenance?: boolean;
-        } = {}
-    ): Promise<CatalogRebuildResult> {
+    async rebuild(options: CatalogRebuildOptions = {}): Promise<CatalogRebuildResult> {
         if (!this.config.enabled) throw new Error('OpenSearch must be enabled before rebuilding the search index');
 
         const analyzer = options.analyzer ?? CatalogAnalyzer.STANDARD;
@@ -60,21 +68,27 @@ export class CatalogRebuildService {
         }
 
         if (options.resumeMaintenance && !activate) throw new Error('Only an active rebuild can resume maintenance');
-        if (!activate) return this.buildIndex(indexName, batchSize, analyzer, evaluationAlias);
+        if (!activate) return this.buildIndex({ indexName, batchSize, analyzer, evaluationAlias });
         return this.maintenance.rebuild(async (assertOwnership) => {
             const aliases = await this.indexManager.getActiveAliasTargets();
             await assertOwnership();
-            return this.buildIndex(indexName, batchSize, analyzer, evaluationAlias, { aliases, assertOwnership });
+            return this.buildIndex({
+                indexName,
+                batchSize,
+                analyzer,
+                evaluationAlias,
+                activation: { aliases, assertOwnership },
+            });
         }, options.resumeMaintenance);
     }
 
-    private async buildIndex(
-        indexName: string,
-        batchSize: number,
-        analyzer: CatalogAnalyzer,
-        evaluationAlias: string | null,
-        activation?: { aliases: CatalogAliasTargets; assertOwnership: () => Promise<void> }
-    ): Promise<CatalogRebuildResult> {
+    private async buildIndex({
+        indexName,
+        batchSize,
+        analyzer,
+        evaluationAlias,
+        activation,
+    }: BuildIndexParams): Promise<CatalogRebuildResult> {
         await this.indexManager.createIndex(indexName, analyzer);
         let cursor: bigint | null = null;
         let indexedDocuments = 0;
@@ -129,9 +143,9 @@ export class CatalogRebuildService {
     }
 }
 
-function createBuildId(): string {
+const createBuildId = (): string => {
     return new Date()
         .toISOString()
         .replace(/[-:.TZ]/g, '')
         .toLowerCase();
-}
+};

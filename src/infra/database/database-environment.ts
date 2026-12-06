@@ -15,7 +15,7 @@ export type MikroOrmEnvironment = Pick<
     | 'MYSQL_READ_REPLICA_DATABASE'
 >;
 
-export function readMikroOrmEnvironment(source: NodeJS.ProcessEnv): MikroOrmEnvironment {
+export const readMikroOrmEnvironment = (source: NodeJS.ProcessEnv): MikroOrmEnvironment => {
     return {
         ENV: requiredString(source, 'ENV'),
         MYSQL_HOST: requiredString(source, 'MYSQL_HOST'),
@@ -29,18 +29,18 @@ export function readMikroOrmEnvironment(source: NodeJS.ProcessEnv): MikroOrmEnvi
         MYSQL_READ_REPLICA_PASSWORD: requiredString(source, 'MYSQL_READ_REPLICA_PASSWORD'),
         MYSQL_READ_REPLICA_DATABASE: requiredString(source, 'MYSQL_READ_REPLICA_DATABASE'),
     };
-}
+};
 
-function requiredString(source: NodeJS.ProcessEnv, key: keyof MikroOrmEnvironment): string {
+const requiredString = (source: NodeJS.ProcessEnv, key: keyof MikroOrmEnvironment): string => {
     const value = source[key];
     if (!value) throw new Error(`Missing required environment variable: ${key}`);
     return value;
-}
+};
 
-function requiredPort(source: NodeJS.ProcessEnv, key: 'MYSQL_PORT' | 'MYSQL_READ_REPLICA_PORT'): number {
+const requiredPort = (source: NodeJS.ProcessEnv, key: 'MYSQL_PORT' | 'MYSQL_READ_REPLICA_PORT'): number => {
     const port = Number(requiredString(source, key));
     if (!Number.isInteger(port) || port < 1 || port > 65_535) {
         throw new Error(`Environment variable ${key} must be a valid TCP port`);
     }
     return port;
-}
+};

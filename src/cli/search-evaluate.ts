@@ -7,7 +7,7 @@ import {
 } from '~/api/search/application/search-relevance-evaluation.service.js';
 import { SearchMaintenanceAppModule } from '~/search-maintenance-app.module.js';
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
     const args = parseArguments(process.argv.slice(2));
     const fixture = JSON.parse(await readFile(args.fixture, 'utf8')) as RelevanceEvaluationFixture;
     const app = await NestFactory.createApplicationContext(SearchMaintenanceAppModule, { logger: ['error', 'warn'] });
@@ -19,9 +19,11 @@ async function main(): Promise<void> {
     } finally {
         await app.close();
     }
-}
+};
 
-function parseArguments(values: string[]): { fixture: string; baselineAlias: string; candidateAlias: string } {
+const parseArguments = (
+    values: readonly string[]
+): { fixture: string; baselineAlias: string; candidateAlias: string } => {
     const options = new Map<string, string>();
     for (let index = 0; index < values.length; index += 2) {
         const key = values[index];
@@ -34,11 +36,11 @@ function parseArguments(values: string[]): { fixture: string; baselineAlias: str
     const candidateAlias = options.get('--candidate');
     if (!fixture || !baselineAlias || !candidateAlias || options.size !== 3) throw usageError();
     return { fixture, baselineAlias, candidateAlias };
-}
+};
 
-function usageError(): Error {
+const usageError = (): Error => {
     return new Error('Usage: search-evaluate --fixture <path> --baseline <alias> --candidate <alias>');
-}
+};
 
 void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Unknown search evaluation error';

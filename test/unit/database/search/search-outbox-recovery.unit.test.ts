@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SearchOutboxRecoveryService } from '~/api/search/application/search-outbox-recovery.service.js';
 
-describe('Search outbox recovery', () => {
-    it('reads a bounded DEAD_LETTER view without mutating it', async () => {
+describe('검색 outbox 복구', () => {
+    it('제한된 DEAD_LETTER 목록을 변경 없이 조회한다', async () => {
         const execute = vi.fn(async () => [
             {
                 id: '7',
@@ -30,7 +30,7 @@ describe('Search outbox recovery', () => {
         expect(inspectionSql).not.toContain('UPDATE');
     });
 
-    it('requeues only selected dead letters and preserves failure evidence in audit history', async () => {
+    it('선택한 dead letter만 다시 대기열에 넣고 실패 근거를 감사 이력에 보존한다', async () => {
         const execute = vi.fn(async (sql: string) => {
             if (sql.includes('SELECT id, product_id')) {
                 return [
@@ -68,7 +68,7 @@ describe('Search outbox recovery', () => {
         expect(updateCall[0]).not.toContain('attempts =');
     });
 
-    it('requires a bounded, explicit retry target and reason', async () => {
+    it('범위가 제한된 명시적 재시도 대상과 사유를 요구한다', async () => {
         const service = new SearchOutboxRecoveryService(ormFor(vi.fn()) as never);
 
         await expect(service.retryDeadLetters({ reason: 'replay' })).rejects.toThrow('either explicit dead-letter ids');
@@ -77,7 +77,7 @@ describe('Search outbox recovery', () => {
         await expect(service.retryDeadLetters({ ids: [1n, 1n], reason: 'replay' })).rejects.toThrow('unique');
     });
 
-    it('does not requeue processed or pending rows', async () => {
+    it('처리 완료되었거나 대기 중인 행은 다시 대기열에 넣지 않는다', async () => {
         const execute = vi.fn(async (sql: string) => {
             if (sql.includes('SELECT id, product_id')) return [];
             throw new Error('A non-dead-letter row must not be updated');
@@ -90,10 +90,10 @@ describe('Search outbox recovery', () => {
     });
 });
 
-function ormFor(execute: ReturnType<typeof vi.fn>) {
+const ormFor = (execute: ReturnType<typeof vi.fn>) => {
     const em = {
         execute,
         transactional: async <T>(callback: (tx: { execute: typeof execute }) => Promise<T>) => callback({ execute }),
     };
     return { em: { fork: vi.fn(() => em) } };
-}
+};

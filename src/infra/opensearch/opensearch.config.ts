@@ -27,14 +27,14 @@ export class OpenSearchConfig {
     }
 }
 
-function parseBoolean(value: unknown, fallback: boolean): boolean {
+const parseBoolean = (value: unknown, fallback: boolean): boolean => {
     if (value === undefined || value === null || value === '') return fallback;
     if (value === true || value === 'true') return true;
     if (value === false || value === 'false') return false;
     throw new Error('OPENSEARCH_ENABLED must be true or false');
-}
+};
 
-function parseNodeUrl(value: unknown, required: boolean): URL {
+const parseNodeUrl = (value: unknown, required: boolean): URL => {
     if (typeof value !== 'string' || value.trim() === '') {
         if (required) throw new Error('OPENSEARCH_NODE_URL is required when OpenSearch is enabled');
         return new URL('http://127.0.0.1:9200');
@@ -46,21 +46,21 @@ function parseNodeUrl(value: unknown, required: boolean): URL {
     }
     if (url.pathname !== '/' && url.pathname !== '') throw new Error('OPENSEARCH_NODE_URL must not include a path');
     return url;
-}
+};
 
-function parseAlias(value: unknown, fallback: string): string {
+const parseAlias = (value: unknown, fallback: string): string => {
     if (typeof value !== 'string' || value.trim() === '') return fallback;
 
     const alias = value.trim();
     if (!ALIAS_PATTERN.test(alias)) throw new Error(`Invalid OpenSearch alias: ${alias}`);
     return alias;
-}
+};
 
-function parseTimeout(value: unknown): number {
+const parseTimeout = (value: unknown): number => {
     if (value === undefined || value === null || value === '') return DEFAULT_REQUEST_TIMEOUT_MS;
     const timeout = typeof value === 'number' ? value : Number(value);
     if (!Number.isInteger(timeout) || timeout < 100 || timeout > 30_000) {
         throw new Error('OPENSEARCH_REQUEST_TIMEOUT_MS must be an integer between 100 and 30000');
     }
     return timeout;
-}
+};

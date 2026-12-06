@@ -173,12 +173,14 @@ export class OrderService {
             throw error;
         }
         await this.inventory.reserveForPlacementBatch(
-            orderItems.map((orderItem, index) => ({
-                orderItem,
-                idempotencyKey: `order:${orderNumber}:line:${index}:reserve`,
-            })),
-            reservationExpiresAt,
-            orderNumber,
+            {
+                lines: orderItems.map((orderItem, index) => ({
+                    orderItem,
+                    idempotencyKey: `order:${orderNumber}:line:${index}:reserve`,
+                })),
+                expiresAt: reservationExpiresAt,
+                orderNumber,
+            },
             placedAt
         );
         this.em.persist(order);

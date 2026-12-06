@@ -3,7 +3,7 @@ import { SignupEvent } from '~/api/member/application/event/signup.event.js';
 import { SignupMailHandler } from '~/infra/mail/signup-mail.handler.js';
 
 describe('SignupMailHandler', () => {
-    it('selects signup-alert recipients from its own mail configuration', () => {
+    it('회원가입 알림 수신자를 자체 메일 설정에서 선택한다', () => {
         const sendMail = vi.fn().mockResolvedValue(undefined);
         const config = { get: vi.fn().mockReturnValue('operator@example.com,backup@example.com') };
         const handler = new SignupMailHandler({ sendMail } as never, config as never, { log: vi.fn() } as never);

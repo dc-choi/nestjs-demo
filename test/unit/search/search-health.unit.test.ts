@@ -7,8 +7,8 @@ import { OpenSearchHttpError } from '~/infra/opensearch/opensearch-http.error.js
 import { OpenSearchHttpClient } from '~/infra/opensearch/opensearch.client.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
-describe('Search health', () => {
-    it('does not call OpenSearch when disabled', async () => {
+describe('검색 health', () => {
+    it('비활성이면 OpenSearch를 호출하지 않는다', async () => {
         const request = vi.fn();
         const health = new SearchHealthService(
             { enabled: false } as OpenSearchConfig,
@@ -21,9 +21,9 @@ describe('Search health', () => {
         expect(request).not.toHaveBeenCalled();
     });
 
-    it('reports an unavailable enabled cluster without throwing', async () => {
+    it('활성인데 사용할 수 없는 cluster는 예외 없이 보고한다', async () => {
         const request = vi.fn(async () => {
-            throw new OpenSearchHttpError(null, null, 'connection failed');
+            throw new OpenSearchHttpError({ status: null, responseBody: null, message: 'connection failed' });
         });
         const health = new SearchHealthService(
             { enabled: true } as OpenSearchConfig,
@@ -35,7 +35,7 @@ describe('Search health', () => {
         await expect(health.check()).resolves.toEqual({ enabled: true, reachable: false });
     });
 
-    it('exposes disabled search as healthy and unavailable enabled search as 503', async () => {
+    it('비활성 검색은 정상으로, 활성인데 사용할 수 없는 검색은 503으로 노출한다', async () => {
         const disabled = new SearchHealthController(
             new SearchHealthService(createSearchConfig(false), new OpenSearchHttpClient(createSearchConfig(false)))
         );
@@ -53,11 +53,11 @@ describe('Search health', () => {
 
 class UnavailableOpenSearchHttpClient extends OpenSearchHttpClient {
     override async request<T>(): Promise<T> {
-        throw new OpenSearchHttpError(null, null, 'connection failed');
+        throw new OpenSearchHttpError({ status: null, responseBody: null, message: 'connection failed' });
     }
 }
 
-function createSearchConfig(enabled: boolean): OpenSearchConfig {
+const createSearchConfig = (enabled: boolean): OpenSearchConfig => {
     return new OpenSearchConfig(
         new ConfigService(
             enabled
@@ -70,4 +70,4 @@ function createSearchConfig(enabled: boolean): OpenSearchConfig {
                 : { OPENSEARCH_ENABLED: false }
         )
     );
-}
+};

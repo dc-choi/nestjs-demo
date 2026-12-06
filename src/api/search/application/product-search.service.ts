@@ -70,12 +70,12 @@ export class ProductSearchService {
                 nodes: page.nodes,
                 pageInfo: {
                     hasNextPage: true,
-                    endCursor: encodeSearchCursor(
-                        page.sessionId,
-                        [...page.nextSortValues],
+                    endCursor: encodeSearchCursor({
+                        sessionId: page.sessionId,
+                        sortValues: page.nextSortValues,
                         fingerprint,
-                        this.cursorSecret
-                    ),
+                        secret: this.cursorSecret,
+                    }),
                 },
             };
         } catch (error) {

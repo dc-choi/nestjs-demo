@@ -53,7 +53,10 @@ export class SearchOutboxWorker implements OnApplicationBootstrap, BeforeApplica
         ]);
         if (timeout) clearTimeout(timeout);
         if (timedOut) {
-            this.logger.warn('Search outbox shutdown timed out; leased rows will recover after lease expiry');
+            this.logger.warn({
+                type: 'SEARCH OUTBOX SHUTDOWN TIMEOUT',
+                detail: 'leased rows will recover after lease expiry',
+            });
         }
     }
 
@@ -77,9 +80,11 @@ export class SearchOutboxWorker implements OnApplicationBootstrap, BeforeApplica
         try {
             if (!(await this.indexManager.hasAlias(this.config.writeAlias))) {
                 if (!this.missingAliasReported) {
-                    this.logger.warn(
-                        `Search outbox is waiting for write alias ${this.config.writeAlias}; run search:rebuild before relay starts`
-                    );
+                    this.logger.warn({
+                        type: 'SEARCH OUTBOX WRITE ALIAS MISSING',
+                        writeAlias: this.config.writeAlias,
+                        detail: 'run search:rebuild before relay starts',
+                    });
                     this.missingAliasReported = true;
                 }
                 return;
@@ -87,13 +92,15 @@ export class SearchOutboxWorker implements OnApplicationBootstrap, BeforeApplica
             this.missingAliasReported = false;
             const result = await this.relay.drainUntilEmpty({ maxBatches: 20, signal });
             if (result.claimed > 0) {
-                const summary = JSON.stringify(result);
-                if (result.failed > 0) this.logger.warn(`Search outbox poll completed with failures: ${summary}`);
-                else this.logger.log(`Search outbox poll completed: ${summary}`);
+                if (result.failed > 0) {
+                    this.logger.warn({ type: 'SEARCH OUTBOX POLL COMPLETED WITH FAILURES', ...result });
+                } else {
+                    this.logger.log({ type: 'SEARCH OUTBOX POLL COMPLETED', ...result });
+                }
             }
         } catch (error: unknown) {
             const message = error instanceof Error ? error.message : 'Unknown search outbox worker error';
-            this.logger.error(`Search outbox poll failed: ${message}`);
+            this.logger.error({ type: 'SEARCH OUTBOX POLL FAILURE', error: message });
         } finally {
             this.schedule(POLL_INTERVAL_MS);
         }

@@ -29,6 +29,6 @@ export const ID_BLACK_LIST = Object.freeze([
 ]);
 
 /** 대소문자만 바꾼 관리자성 이름(`Admin`, `ROOT`)도 막는다. */
-export function isReservedMemberName(name: string): boolean {
+export const isReservedMemberName = (name: string): boolean => {
     return ID_BLACK_LIST.includes(name.toLowerCase());
-}
+};

@@ -4,7 +4,7 @@ import { createLogger, format, transports } from 'winston';
 import { WinstonLoggerService } from '~/global/logger/winston-logger.service.js';
 
 describe('WinstonLoggerService', () => {
-    it('keeps structured messages and the Nest context as metadata', () => {
+    it('구조화된 메시지와 Nest context를 메타데이터로 유지한다', () => {
         const { logger, readEntries } = createCapturingLogger();
 
         logger.log({ type: 'DOMAIN EVENT', aggregateId: 'product-1' }, 'Catalog');
@@ -20,7 +20,7 @@ describe('WinstonLoggerService', () => {
         ]);
     });
 
-    it('keeps error stack and context arguments', () => {
+    it('에러 stack과 context 인자를 유지한다', () => {
         const { logger, readEntries } = createCapturingLogger();
 
         logger.error('request failed', 'Error: request failed\n    at resolver.ts:1:1', 'GraphQL');
@@ -35,7 +35,7 @@ describe('WinstonLoggerService', () => {
         ]);
     });
 
-    it('recognizes an error stack when no Nest context is present', () => {
+    it('Nest context가 없어도 에러 stack을 인식한다', () => {
         const { logger, readEntries } = createCapturingLogger();
 
         logger.error('request failed', 'Error: request failed\n    at resolver.ts:1:1');
@@ -49,7 +49,7 @@ describe('WinstonLoggerService', () => {
         ]);
     });
 
-    it('maps Nest fatal logs without treating optional strings as an error stack', () => {
+    it('Nest fatal 로그는 선택 문자열을 에러 stack으로 취급하지 않고 변환한다', () => {
         const { logger, readEntries } = createCapturingLogger();
 
         logger.fatal('startup failed', 'detail', 'Bootstrap');
@@ -66,7 +66,7 @@ describe('WinstonLoggerService', () => {
     });
 });
 
-function createCapturingLogger() {
+const createCapturingLogger = () => {
     let output = '';
     const stream = new Writable({
         write(chunk, _encoding, callback) {
@@ -91,4 +91,4 @@ function createCapturingLogger() {
                 .split('\n')
                 .map((entry) => JSON.parse(entry)),
     };
-}
+};

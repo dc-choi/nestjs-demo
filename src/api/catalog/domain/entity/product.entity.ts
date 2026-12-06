@@ -37,10 +37,10 @@ export interface ProductChanges {
 
 const productStatuses = new Set<ProductStatus>(Object.values(ProductStatus));
 
-function assertProductStatus(status: ProductStatus): ProductStatus {
+const assertProductStatus = (status: ProductStatus): ProductStatus => {
     if (!productStatuses.has(status)) throw new ProductRuleError('상품 상태가 올바르지 않습니다.');
     return status;
-}
+};
 
 /**
  * 현재 판매 상태의 권위 원본인 Product aggregate root다.
@@ -124,7 +124,7 @@ export class ProductEntity {
     static create({ slug, name, description, returnPolicy, seller }: CreateProduct): ProductEntity {
         const product = new ProductEntity();
         product.slug = normalizeSlug(slug);
-        product.name = normalizeRequiredText(name, '상품명', PRODUCT_NAME_MAX_LENGTH);
+        product.name = normalizeRequiredText({ value: name, field: '상품명', maxLength: PRODUCT_NAME_MAX_LENGTH });
         product.description = normalizeNullableText(description, '상품 설명');
         product.returnPolicy = normalizeNullableText(returnPolicy, '반품 정책');
         product.status = ProductStatus.DRAFT;
@@ -141,7 +141,11 @@ export class ProductEntity {
             name:
                 changes.name === undefined
                     ? this.name
-                    : normalizeRequiredText(changes.name, '상품명', PRODUCT_NAME_MAX_LENGTH),
+                    : normalizeRequiredText({
+                          value: changes.name,
+                          field: '상품명',
+                          maxLength: PRODUCT_NAME_MAX_LENGTH,
+                      }),
             description:
                 changes.description === undefined
                     ? this.description
@@ -176,7 +180,7 @@ export class ProductEntity {
 
         const restored = {
             slug: normalizeSlug(snapshot.slug),
-            name: normalizeRequiredText(snapshot.name, '상품명', PRODUCT_NAME_MAX_LENGTH),
+            name: normalizeRequiredText({ value: snapshot.name, field: '상품명', maxLength: PRODUCT_NAME_MAX_LENGTH }),
             description: normalizeNullableText(snapshot.description, '상품 설명'),
             returnPolicy: normalizeNullableText(snapshot.returnPolicy, '반품 정책'),
             status: snapshot.status,

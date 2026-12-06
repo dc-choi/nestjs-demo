@@ -10,8 +10,8 @@ import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
 const target = { indexName: 'catalog-v1', writeAlias: 'catalog-v1-projection' };
 
-describe('Search reconciliation', () => {
-    it('repairs equal-version source drift with external_gte instead of the normal worker', async () => {
+describe('검색 reconciliation', () => {
+    it('같은 버전에서 원본과 어긋난 문서는 일반 worker 대신 external_gte로 복구한다', async () => {
         const source: CatalogProductProjectionSource = {
             id: 1n,
             revision: 3,

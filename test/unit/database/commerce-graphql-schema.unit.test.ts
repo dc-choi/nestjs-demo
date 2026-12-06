@@ -12,7 +12,7 @@ import { PaymentResolver } from '~/api/payment/presentation/payment.resolver.js'
 import { DecimalScalar } from '~/api/search/presentation/decimal.scalar.js';
 import { ProductSearchResolver } from '~/api/search/presentation/product-search.resolver.js';
 
-describe('commerce GraphQL schema', () => {
+describe('커머스 GraphQL schema', () => {
     it('재고, 주문 취소, 결제와 배송 mutation 계약을 생성한다', async () => {
         const context = await NestFactory.createApplicationContext(GraphQLSchemaBuilderModule, { logger: false });
 

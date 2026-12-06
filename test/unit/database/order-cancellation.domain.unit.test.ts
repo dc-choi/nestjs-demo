@@ -22,7 +22,7 @@ const NOW = new Date('2026-09-05T00:00:00.000Z');
 const BEFORE_NOW = new Date('2026-09-04T23:45:00.000Z');
 const AFTER_NOW = new Date('2026-09-05T00:15:00.000Z');
 
-describe('order cancellation domain', () => {
+describe('주문 취소 도메인', () => {
     it('허용되지 않은 주문 전이는 API가 409로 번역할 수 있는 OrderTransitionConflict로 거절한다', () => {
         const { order } = createOrder(AFTER_NOW);
         order.cancelByMember({ actorId: '10', reason: 'CUSTOMER_REQUEST', requestId: 'cancel-1', occurredAt: NOW });
@@ -150,16 +150,16 @@ describe('order cancellation domain', () => {
     });
 });
 
-function cancel(order: OrderEntity) {
+const cancel = (order: OrderEntity) => {
     return order.cancelByMember({
         actorId: '10',
         reason: 'CUSTOMER_REQUEST',
         requestId: 'cancel-invalid',
         occurredAt: NOW,
     });
-}
+};
 
-function createOrder(expiresAt: Date): { order: OrderEntity; reservation: InventoryReservationEntity } {
+const createOrder = (expiresAt: Date): { order: OrderEntity; reservation: InventoryReservationEntity } => {
     const item = {
         id: 20n,
         name: '품목',
@@ -186,9 +186,9 @@ function createOrder(expiresAt: Date): { order: OrderEntity; reservation: Invent
     const reservation = InventoryReservationEntity.reserve(orderItem, expiresAt, BEFORE_NOW);
     reservation.id = 60n;
     return { order, reservation };
-}
+};
 
-function createAttempt(order: OrderEntity): PaymentAttemptEntity {
+const createAttempt = (order: OrderEntity): PaymentAttemptEntity => {
     const attempt = PaymentAttemptEntity.create({
         order,
         provider: 'demo-pay',
@@ -196,4 +196,4 @@ function createAttempt(order: OrderEntity): PaymentAttemptEntity {
     });
     attempt.id = BigInt(order.paymentAttempts.length);
     return attempt;
-}
+};

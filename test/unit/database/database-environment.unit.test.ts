@@ -15,8 +15,8 @@ const environment = {
     MYSQL_READ_REPLICA_DATABASE: 'database',
 };
 
-describe('database environment', () => {
-    it('parses primary and replica ports', () => {
+describe('데이터베이스 환경 변수', () => {
+    it('기본 연결과 읽기 복제본의 포트를 숫자로 해석한다', () => {
         expect(readMikroOrmEnvironment(environment)).toMatchObject({
             MYSQL_HOST: 'writer',
             MYSQL_PORT: 3306,
@@ -26,10 +26,10 @@ describe('database environment', () => {
     });
 
     it.each([
-        ['missing value', { ...environment, MYSQL_HOST: '' }, 'MYSQL_HOST'],
-        ['invalid port', { ...environment, MYSQL_PORT: '0' }, 'MYSQL_PORT'],
-        ['out-of-range port', { ...environment, MYSQL_PORT: '65536' }, 'MYSQL_PORT'],
-    ])('rejects %s', (_case, source, expectedKey) => {
+        ['값이 비어 있으면', { ...environment, MYSQL_HOST: '' }, 'MYSQL_HOST'],
+        ['포트가 유효하지 않으면', { ...environment, MYSQL_PORT: '0' }, 'MYSQL_PORT'],
+        ['포트가 범위를 벗어나면', { ...environment, MYSQL_PORT: '65536' }, 'MYSQL_PORT'],
+    ])('%s 거부한다', (_case, source, expectedKey) => {
         expect(() => readMikroOrmEnvironment(source)).toThrow(expectedKey);
     });
 });

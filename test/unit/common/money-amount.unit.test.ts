@@ -8,11 +8,11 @@ describe('formatMoneyAmount', () => {
         ['1100.000', '1100.000'],
         ['0.05', '0.050'],
         ['0100.5', '100.500'],
-    ])('formats %s as %s', (amount, expected) => {
+    ])('%s 입력은 %s 표기로 변환한다', (amount, expected) => {
         expect(formatMoneyAmount(amount)).toBe(expected);
     });
 
-    it.each(['1.2345', 'abc', ''])('rejects %s', (amount) => {
+    it.each(['1.2345', 'abc', ''])('%s 입력을 거부한다', (amount) => {
         expect(() => formatMoneyAmount(amount)).toThrow(RangeError);
     });
 });

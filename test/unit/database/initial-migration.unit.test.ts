@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { Migration20260904140344_initial_schema } from '~/infra/database/migrations/Migration20260904140344_initial_schema.js';
 
-describe('initial migration', () => {
-    it('drops every created table in foreign-key-safe reverse order', () => {
+describe('초기 migration', () => {
+    it('생성한 모든 테이블을 외래 키가 안전한 역순으로 삭제한다', () => {
         const upSql = collectSql('up');
         const downSql = collectSql('down');
         const createdTables = upSql.flatMap((sql) => sql.match(/^create table `([^`]+)`/)?.slice(1) ?? []);
@@ -13,7 +13,7 @@ describe('initial migration', () => {
         expect(droppedTables).toEqual(createdTables.toReversed());
     });
 
-    it('creates the fulfillment idempotency column and order-scoped unique key', () => {
+    it('배송 멱등성 컬럼과 주문 범위의 unique key를 생성한다', () => {
         const sql = collectSql('up').join('\n');
 
         expect(sql).toContain('`idempotency_key` varchar(128) not null');
@@ -40,7 +40,7 @@ describe('initial migration', () => {
     });
 });
 
-function collectSql(method: 'up' | 'down'): string[] {
+const collectSql = (method: 'up' | 'down'): string[] => {
     const statements: string[] = [];
     const migration = Object.assign(Object.create(Migration20260904140344_initial_schema.prototype), {
         addSql: vi.fn((sql: string) => statements.push(sql)),
@@ -48,4 +48,4 @@ function collectSql(method: 'up' | 'down'): string[] {
 
     void migration[method]();
     return statements;
-}
+};

@@ -89,6 +89,9 @@ export class CatalogGraphChange {
     }
 }
 
-function compareSequenceAndId(left: { sequence: number; id: bigint }, right: { sequence: number; id: bigint }): number {
+const compareSequenceAndId = (
+    left: { sequence: number; id: bigint },
+    right: { sequence: number; id: bigint }
+): number => {
     return left.sequence - right.sequence || compareBigInt(left.id, right.id);
-}
+};

@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { SearchOutboxRelay } from '~/api/search/application/search-outbox.relay.js';
 import { SearchMaintenanceAppModule } from '~/search-maintenance-app.module.js';
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
     const app = await NestFactory.createApplicationContext(SearchMaintenanceAppModule, { logger: ['error', 'warn'] });
     try {
         const result = await app.get(SearchOutboxRelay).drainUntilEmpty();
@@ -12,7 +12,7 @@ async function main(): Promise<void> {
     } finally {
         await app.close();
     }
-}
+};
 
 void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Unknown search outbox relay error';

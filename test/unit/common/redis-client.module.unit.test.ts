@@ -6,7 +6,7 @@ describe('RedisConnectionLifecycle', () => {
         vi.useRealTimers();
     });
 
-    it('quits gracefully when Redis responds', async () => {
+    it('Redis가 응답하면 정상적으로 quit한다', async () => {
         const redis = {
             quit: vi.fn().mockResolvedValue('OK'),
             disconnect: vi.fn(),
@@ -18,7 +18,7 @@ describe('RedisConnectionLifecycle', () => {
         expect(redis.disconnect).not.toHaveBeenCalled();
     });
 
-    it('disconnects when graceful Redis shutdown fails', async () => {
+    it('Redis 정상 종료가 실패하면 연결을 끊는다', async () => {
         const redis = {
             quit: vi.fn().mockRejectedValue(new Error('offline')),
             disconnect: vi.fn(),
@@ -29,7 +29,7 @@ describe('RedisConnectionLifecycle', () => {
         expect(redis.disconnect).toHaveBeenCalledTimes(1);
     });
 
-    it('disconnects when graceful Redis shutdown times out', async () => {
+    it('Redis 정상 종료가 시간 초과되면 연결을 끊는다', async () => {
         vi.useFakeTimers();
         const redis = {
             quit: vi.fn(() => new Promise<'OK'>(() => undefined)),

@@ -5,8 +5,8 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import { runWithRequestContext } from '~/global/common/context/request-context.middleware.js';
 import { createWinstonLogging } from '~/global/logger/winston.config.js';
 
-describe('Winston logging lifecycle', () => {
-    it('keeps channels scoped to their owner and flushes structured logs on shutdown', async () => {
+describe('Winston 로깅 생명주기', () => {
+    it('채널을 소유자별로 분리해 유지하고 종료 시 구조화 로그를 flush한다', async () => {
         const directory = await mkdtemp(join(tmpdir(), 'demo-nest-logging-'));
         const first = createWinstonLogging(join(directory, 'first'));
         const second = createWinstonLogging(join(directory, 'second'));

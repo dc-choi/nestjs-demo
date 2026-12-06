@@ -10,7 +10,7 @@ import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
 const describeOpenSearch = process.env.OPENSEARCH_INTEGRATION === '1' ? describe : describe.skip;
 
-describeOpenSearch('OpenSearch recommendation candidates', () => {
+describeOpenSearch('OpenSearch 추천 후보', () => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const indexName = createCatalogIndexName(`recommend-${suffix}`);
     const config = {
@@ -26,12 +26,12 @@ describeOpenSearch('OpenSearch recommendation candidates', () => {
     beforeAll(async () => {
         await manager.createIndex(indexName);
         await manager.bulkIndex(indexName, [
-            createDocument('1', 'b-1', '5', ['premium', 'brand-01']),
-            createDocument('2', 'a-2', '5', ['budget', 'brand-01']),
-            createDocument('3', 'a-3', '6', ['premium', 'brand-02']),
-            createDocument('4', 'a-4', '5', ['premium', 'brand-01']),
-            createDocument('5', 'a-5', '6', ['budget', 'brand-02']),
-            createDocument('6', 'a-1', '5', ['standard', 'brand-01']),
+            createDocument({ productId: '1', slug: 'b-1', categoryId: '5', tags: ['premium', 'brand-01'] }),
+            createDocument({ productId: '2', slug: 'a-2', categoryId: '5', tags: ['budget', 'brand-01'] }),
+            createDocument({ productId: '3', slug: 'a-3', categoryId: '6', tags: ['premium', 'brand-02'] }),
+            createDocument({ productId: '4', slug: 'a-4', categoryId: '5', tags: ['premium', 'brand-01'] }),
+            createDocument({ productId: '5', slug: 'a-5', categoryId: '6', tags: ['budget', 'brand-02'] }),
+            createDocument({ productId: '6', slug: 'a-1', categoryId: '5', tags: ['standard', 'brand-01'] }),
         ]);
         await manager.refresh(indexName);
     });
@@ -40,7 +40,7 @@ describeOpenSearch('OpenSearch recommendation candidates', () => {
         await manager.deleteIndex(indexName);
     });
 
-    it('scores interest by normalized affinity, excludes purchases and checks popular products exist', async () => {
+    it('정규화한 선호도로 관심 점수를 매기고 구매한 상품을 제외하며 인기 상품이 존재하는지 확인한다', async () => {
         const popularity = ['4', '5', '404', '1'].map((productId, index) => ({
             productId,
             popularityRank: index + 1,
@@ -94,7 +94,14 @@ describeOpenSearch('OpenSearch recommendation candidates', () => {
     });
 });
 
-function createDocument(productId: string, slug: string, categoryId: string, tags: string[]): ProductSearchDocument {
+interface DocumentParams {
+    readonly productId: string;
+    readonly slug: string;
+    readonly categoryId: string;
+    readonly tags: readonly string[];
+}
+
+const createDocument = ({ productId, slug, categoryId, tags }: DocumentParams): ProductSearchDocument => {
     return {
         schemaVersion: 1,
         productId,
@@ -104,7 +111,7 @@ function createDocument(productId: string, slug: string, categoryId: string, tag
         updatedAt: '2026-08-12T10:00:00.000Z',
         name: `상품 ${productId}`,
         description: '',
-        tags,
+        tags: [...tags],
         categoryIds: [categoryId],
         categorySlugs: [`category-${categoryId}`],
         categoryNames: [`분류 ${categoryId}`],
@@ -124,4 +131,4 @@ function createDocument(productId: string, slug: string, categoryId: string, tag
             },
         ],
     };
-}
+};

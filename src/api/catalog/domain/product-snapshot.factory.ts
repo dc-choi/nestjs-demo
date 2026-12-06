@@ -6,7 +6,7 @@ import { compareBigInt } from '~/global/common/utils/bigint.js';
 
 export const PRODUCT_SNAPSHOT_SCHEMA_VERSION = 1;
 
-export function createProductSnapshotPayload(product: ProductEntity): ProductSnapshotPayload {
+export const createProductSnapshotPayload = (product: ProductEntity): ProductSnapshotPayload => {
     return {
         product: {
             id: product.id.toString(),
@@ -99,9 +99,9 @@ export function createProductSnapshotPayload(product: ProductEntity): ProductSna
             .toSorted((left, right) => left.sequence - right.sequence || left.value.localeCompare(right.value))
             .map(({ value, sequence }) => ({ value, sequence })),
     };
-}
+};
 
-function createCategoryPath(category: CategoryEntity): Array<{ id: string; name: string; slug: string }> {
+const createCategoryPath = (category: CategoryEntity): Array<{ id: string; name: string; slug: string }> => {
     const path: CategoryEntity[] = [];
     const visited = new Set<bigint>();
     let current: CategoryEntity | null = category;
@@ -115,8 +115,11 @@ function createCategoryPath(category: CategoryEntity): Array<{ id: string; name:
     }
 
     return path.toReversed().map(({ id, name, slug }) => ({ id: id.toString(), name, slug }));
-}
+};
 
-function compareSequenceAndId(left: { sequence: number; id: bigint }, right: { sequence: number; id: bigint }): number {
+const compareSequenceAndId = (
+    left: { sequence: number; id: bigint },
+    right: { sequence: number; id: bigint }
+): number => {
     return left.sequence - right.sequence || compareBigInt(left.id, right.id);
-}
+};

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { EnvConfig } from '~/global/config/env/env.config.js';
 import { createMikroOrmOptions } from '~/infra/database/mikro-orm.config.js';
 
-describe('MikroORM config', () => {
+describe('MikroORM 설정', () => {
     it('27개 엔티티와 writer/replica 운영 기본값을 명시한다', () => {
         const env: EnvConfig = {
             SERVER_PORT: 3000,

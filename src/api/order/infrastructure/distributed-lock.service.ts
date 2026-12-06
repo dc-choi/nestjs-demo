@@ -34,7 +34,7 @@ export class DistributedLockService {
         } finally {
             await lock.unlock().catch((error: unknown) => {
                 const message = error instanceof Error ? error.message : String(error);
-                this.logger.warn(`분산 락 해제 실패: ${message}`);
+                this.logger.warn({ type: 'DISTRIBUTED LOCK RELEASE FAILURE', error: message });
             });
         }
     }
@@ -49,7 +49,7 @@ export class DistributedLockService {
             } catch (error: unknown) {
                 if (attempt >= maxRetries) throw error;
 
-                this.logger.warn(`분산 락 획득 재시도 ${attempt + 1}/${maxRetries}`);
+                this.logger.warn({ type: 'DISTRIBUTED LOCK ACQUIRE RETRY', attempt: attempt + 1, maxRetries });
                 await setTimeout(baseDelay);
             }
         }

@@ -2,7 +2,7 @@ import { PlaceOrderCommand } from '~/api/order/application/place-order.command.j
 import { PlaceOrderInput } from '~/api/order/presentation/place-order.input.js';
 import { parseGraphqlId } from '~/global/graphql/graphql-id.parser.js';
 
-export function toPlaceOrderCommand(input: PlaceOrderInput): PlaceOrderCommand {
+export const toPlaceOrderCommand = (input: PlaceOrderInput): PlaceOrderCommand => {
     return {
         idempotencyKey: input.idempotencyKey,
         items: input.items.map(({ itemId, quantity }) => ({
@@ -10,4 +10,4 @@ export function toPlaceOrderCommand(input: PlaceOrderInput): PlaceOrderCommand {
             quantity,
         })),
     };
-}
+};

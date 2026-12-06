@@ -43,5 +43,11 @@ export interface ProcessPaymentWebhookCommand extends ReceivePaymentWebhookComma
     readonly errorMessage?: string | null;
 }
 
+export interface FailPaymentWebhookCommand {
+    readonly provider: string;
+    readonly providerEventId: string;
+    readonly errorMessage: string;
+}
+
 /** A command persisted only after a provider signature has been verified. */
 export type VerifiedPaymentWebhookCommand = ProcessPaymentWebhookCommand;

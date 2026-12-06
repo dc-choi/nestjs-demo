@@ -29,6 +29,24 @@ export interface PlacementReservationLine {
     readonly idempotencyKey: string;
 }
 
+export interface ReserveForPlacementCommand {
+    readonly orderItem: OrderItemEntity;
+    readonly expiresAt: Date;
+    readonly idempotencyKey: string;
+    readonly orderNumber: string;
+}
+
+export interface ReserveForPlacementBatchCommand {
+    readonly lines: readonly PlacementReservationLine[];
+    readonly expiresAt: Date;
+    readonly orderNumber: string;
+}
+
+export interface ReleaseInventoryReservationCommand {
+    readonly reservationId: bigint;
+    readonly idempotencyKey: string;
+}
+
 export interface AdjustInventoryCommand {
     readonly itemId: bigint;
     readonly type:
@@ -38,6 +56,21 @@ export interface AdjustInventoryCommand {
     readonly quantityDelta: number;
     readonly reason: string;
     readonly idempotencyKey: string;
+}
+
+interface RestoreParams {
+    readonly reservation: InventoryReservationEntity;
+    readonly item: ItemEntity;
+    readonly status: typeof InventoryReservationStatus.RELEASED | typeof InventoryReservationStatus.EXPIRED;
+    readonly idempotencyKey: string;
+    readonly now: Date;
+}
+
+interface RestoreConsumedForCancellationParams {
+    readonly reservation: InventoryReservationEntity;
+    readonly item: ItemEntity;
+    readonly idempotencyKey: string;
+    readonly now: Date;
 }
 
 const ADJUSTMENT_TYPES: readonly InventoryMovementType[] = [
@@ -64,25 +97,18 @@ export class InventoryService {
     ) {}
 
     async reserveForPlacement(
-        orderItem: OrderItemEntity,
-        expiresAt: Date,
-        idempotencyKey: string,
-        orderNumber: string,
+        { orderItem, expiresAt, idempotencyKey, orderNumber }: ReserveForPlacementCommand,
         now = new Date()
     ): Promise<InventoryTransitionResult> {
         const [result] = await this.reserveForPlacementBatch(
-            [{ orderItem, idempotencyKey }],
-            expiresAt,
-            orderNumber,
+            { lines: [{ orderItem, idempotencyKey }], expiresAt, orderNumber },
             now
         );
         return result;
     }
 
     async reserveForPlacementBatch(
-        lines: readonly PlacementReservationLine[],
-        expiresAt: Date,
-        orderNumber: string,
+        { lines, expiresAt, orderNumber }: ReserveForPlacementBatchCommand,
         now = new Date()
     ): Promise<InventoryTransitionResult[]> {
         this.assertTransaction();
@@ -249,9 +275,9 @@ export class InventoryService {
             return null;
         }
         if (reservation.status === InventoryReservationStatus.CONSUMED) {
-            return this.restoreConsumedForCancellation(reservation, item, idempotencyKey, now);
+            return this.restoreConsumedForCancellation({ reservation, item, idempotencyKey, now });
         }
-        return this.restore(reservation, item, InventoryReservationStatus.RELEASED, idempotencyKey, now);
+        return this.restore({ reservation, item, status: InventoryReservationStatus.RELEASED, idempotencyKey, now });
     }
 
     async findExpirationReplay(
@@ -277,14 +303,13 @@ export class InventoryService {
         const item = reservation.orderItem.item;
         await this.em.lock(item, LockMode.PESSIMISTIC_WRITE);
         await this.em.lock(reservation, LockMode.PESSIMISTIC_WRITE);
-        return this.restore(reservation, item, InventoryReservationStatus.EXPIRED, idempotencyKey, now);
+        return this.restore({ reservation, item, status: InventoryReservationStatus.EXPIRED, idempotencyKey, now });
     }
 
     @Transactional()
     async release(
         jwtPayload: JwtPayload,
-        reservationId: bigint,
-        idempotencyKey: string,
+        { reservationId, idempotencyKey }: ReleaseInventoryReservationCommand,
         now = new Date()
     ): Promise<InventoryTransitionResult> {
         if (jwtPayload.role !== MemberRole.ADMIN) {
@@ -296,7 +321,13 @@ export class InventoryService {
             throw new ConflictException('주문 취소 전에 재고 예약만 개별 해제할 수 없습니다.');
         }
 
-        return this.restore(locked.reservation, locked.item, InventoryReservationStatus.RELEASED, idempotencyKey, now);
+        return this.restore({
+            reservation: locked.reservation,
+            item: locked.item,
+            status: InventoryReservationStatus.RELEASED,
+            idempotencyKey,
+            now,
+        });
     }
 
     private async findReservationAndItemForUpdate(
@@ -335,13 +366,13 @@ export class InventoryService {
         return item;
     }
 
-    private async restore(
-        reservation: InventoryReservationEntity,
-        item: ItemEntity,
-        status: typeof InventoryReservationStatus.RELEASED | typeof InventoryReservationStatus.EXPIRED,
-        idempotencyKey: string,
-        now: Date
-    ): Promise<InventoryTransitionResult> {
+    private async restore({
+        reservation,
+        item,
+        status,
+        idempotencyKey,
+        now,
+    }: RestoreParams): Promise<InventoryTransitionResult> {
         const duplicate = await this.movementRepository.findOne(
             { item: item.id, idempotencyKey },
             { connectionType: 'write' }
@@ -373,12 +404,12 @@ export class InventoryService {
         return { reservation, movement };
     }
 
-    private async restoreConsumedForCancellation(
-        reservation: InventoryReservationEntity,
-        item: ItemEntity,
-        idempotencyKey: string,
-        now: Date
-    ): Promise<InventoryTransitionResult> {
+    private async restoreConsumedForCancellation({
+        reservation,
+        item,
+        idempotencyKey,
+        now,
+    }: RestoreConsumedForCancellationParams): Promise<InventoryTransitionResult> {
         const duplicate = await this.movementRepository.findOne(
             { item: item.id, idempotencyKey },
             { connectionType: 'write' }
@@ -458,11 +489,11 @@ export class InventoryService {
 }
 
 /** Entity가 소유한 재고 예약 전이 규칙 위반을 API 오류로 번역한다. */
-function withHttpErrors(transition: () => unknown): void {
+const withHttpErrors = (transition: () => unknown): void => {
     try {
         transition();
     } catch (error: unknown) {
         if (error instanceof InventoryReservationConflict) throw new ConflictException(error.message);
         throw error;
     }
-}
+};

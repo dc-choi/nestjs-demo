@@ -102,9 +102,9 @@ describe('ProductSnapshotService', () => {
     });
 });
 
-function createProduct(sellerId: bigint): ProductEntity {
+const createProduct = (sellerId: bigint): ProductEntity => {
     return Object.assign(new ProductEntity(), {
         id: 42n,
         seller: Object.assign(new MemberEntity(), { id: sellerId }),
     });
-}
+};

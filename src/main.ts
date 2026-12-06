@@ -9,7 +9,7 @@ import type { EnvConfig } from '~/global/config/env/env.config.js';
 import { applyTrustProxy } from '~/global/config/trust-proxy.js';
 import { APPLICATION_LOGGER } from '~/global/logger/application-logger.symbol.js';
 
-async function bootstrap() {
+const bootstrap = async () => {
     const app = await NestFactory.create<NestExpressApplication>(AppModule, { rawBody: true, bufferLogs: true });
     app.useLogger(app.get<LoggerService>(APPLICATION_LOGGER));
     const port = Number(process.env.SERVER_PORT) || 3000;
@@ -23,5 +23,5 @@ async function bootstrap() {
     });
 
     await app.listen(port);
-}
+};
 bootstrap();

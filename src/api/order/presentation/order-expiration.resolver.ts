@@ -21,11 +21,10 @@ export class OrderExpirationResolver {
         @Jwt() jwtPayload: JwtPayload,
         @Args('input') input: RestoreInventoryReservationInput
     ): Promise<InventoryTransitionPayload> {
-        const result = await this.orderExpirationService.expire(
-            jwtPayload,
-            parseGraphqlId(input.reservationId, '재고 예약 ID'),
-            input.idempotencyKey
-        );
+        const result = await this.orderExpirationService.expire(jwtPayload, {
+            reservationId: parseGraphqlId(input.reservationId, '재고 예약 ID'),
+            idempotencyKey: input.idempotencyKey,
+        });
         return toInventoryTransitionPayload(result);
     }
 }

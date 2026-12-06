@@ -33,20 +33,30 @@ const EXPIRES_AT = new Date('2026-09-04T00:15:00.000Z');
 const BEFORE_EXPIRY = new Date('2026-09-04T00:14:59.999Z');
 const ADMIN: JwtPayload = { memberId: 1n, role: MemberRole.ADMIN };
 
-describe('order expiration', () => {
+describe('주문 만료', () => {
     it('관리자 만료 처리는 주문 전체를 취소하고 모든 예약 재고를 원자적으로 복구한다', async () => {
         const { item, order, reservations, attempt } = createExpiringOrder([2, 1]);
         const [reservation, secondReservation] = reservations;
         const persistence = createExpirationService(reservations, () => null);
 
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, reservation.id, 'expire-early', BEFORE_EXPIRY))
+            run(persistence, () =>
+                persistence.service.expire(
+                    ADMIN,
+                    { reservationId: reservation.id, idempotencyKey: 'expire-early' },
+                    BEFORE_EXPIRY
+                )
+            )
         ).rejects.toThrow('아직 만료되지 않은 재고 예약');
         expect(item.stock).toBe(2);
         expect(order.status).toBe(OrderStatus.PENDING);
 
         const result = await run(persistence, () =>
-            persistence.service.expire(ADMIN, reservation.id, 'expire-due', EXPIRES_AT)
+            persistence.service.expire(
+                ADMIN,
+                { reservationId: reservation.id, idempotencyKey: 'expire-due' },
+                EXPIRES_AT
+            )
         );
 
         expect(result.reservation).toBe(reservation);
@@ -96,7 +106,13 @@ describe('order expiration', () => {
         earlier.id = 50n;
         const persistence = createExpirationService(reservations, () => null);
 
-        await run(persistence, () => persistence.service.expire(ADMIN, reservations[0].id, 'expire-due', EXPIRES_AT));
+        await run(persistence, () =>
+            persistence.service.expire(
+                ADMIN,
+                { reservationId: reservations[0].id, idempotencyKey: 'expire-due' },
+                EXPIRES_AT
+            )
+        );
 
         expect(persistence.lockLog.slice(0, 6)).toEqual([attempt, item, ...reservations, earlier, later]);
         expect(persistence.entityManager.refresh).toHaveBeenCalledWith(
@@ -111,7 +127,13 @@ describe('order expiration', () => {
         const persistence = createExpirationService(reservations, () => null);
 
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, reservations[0].id, 'expire-mixed', EXPIRES_AT))
+            run(persistence, () =>
+                persistence.service.expire(
+                    ADMIN,
+                    { reservationId: reservations[0].id, idempotencyKey: 'expire-mixed' },
+                    EXPIRES_AT
+                )
+            )
         ).rejects.toThrow('소비되거나 해제된');
 
         expect(item.stock).toBe(2);
@@ -133,7 +155,13 @@ describe('order expiration', () => {
         const persistence = createExpirationService(reservations, () => foreign);
 
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, reservations[0].id, 'shared-key', EXPIRES_AT))
+            run(persistence, () =>
+                persistence.service.expire(
+                    ADMIN,
+                    { reservationId: reservations[0].id, idempotencyKey: 'shared-key' },
+                    EXPIRES_AT
+                )
+            )
         ).rejects.toThrow('다른 요청에 사용');
 
         expect(order.status).toBe(OrderStatus.PENDING);
@@ -156,9 +184,21 @@ describe('order expiration', () => {
             }
         );
 
-        await run(persistence, () => persistence.service.expire(ADMIN, reservations[0].id, 'expire-multi', EXPIRES_AT));
+        await run(persistence, () =>
+            persistence.service.expire(
+                ADMIN,
+                { reservationId: reservations[0].id, idempotencyKey: 'expire-multi' },
+                EXPIRES_AT
+            )
+        );
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, reservations[1].id, 'expire-multi', EXPIRES_AT))
+            run(persistence, () =>
+                persistence.service.expire(
+                    ADMIN,
+                    { reservationId: reservations[1].id, idempotencyKey: 'expire-multi' },
+                    EXPIRES_AT
+                )
+            )
         ).rejects.toThrow('다른 요청에 사용');
     });
 
@@ -167,12 +207,20 @@ describe('order expiration', () => {
         const persistence = createExpirationService(reservations, () => null);
 
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, 999n, 'expire-missing', EXPIRES_AT))
+            run(persistence, () =>
+                persistence.service.expire(ADMIN, { reservationId: 999n, idempotencyKey: 'expire-missing' }, EXPIRES_AT)
+            )
         ).rejects.toThrow(NotFoundException);
 
         vi.mocked(persistence.entityManager.findOne).mockResolvedValueOnce(null);
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, reservations[0].id, 'expire-deleted', EXPIRES_AT))
+            run(persistence, () =>
+                persistence.service.expire(
+                    ADMIN,
+                    { reservationId: reservations[0].id, idempotencyKey: 'expire-deleted' },
+                    EXPIRES_AT
+                )
+            )
         ).rejects.toThrow('주문을 찾을 수 없습니다.');
     });
 
@@ -192,10 +240,18 @@ describe('order expiration', () => {
         );
 
         const first = await run(persistence, () =>
-            persistence.service.expire(ADMIN, reservation.id, 'expire-once', EXPIRES_AT)
+            persistence.service.expire(
+                ADMIN,
+                { reservationId: reservation.id, idempotencyKey: 'expire-once' },
+                EXPIRES_AT
+            )
         );
         const replay = await run(persistence, () =>
-            persistence.service.expire(ADMIN, reservation.id, 'expire-once', EXPIRES_AT)
+            persistence.service.expire(
+                ADMIN,
+                { reservationId: reservation.id, idempotencyKey: 'expire-once' },
+                EXPIRES_AT
+            )
         );
 
         expect(replay.movement).toBe(first.movement);
@@ -214,9 +270,21 @@ describe('order expiration', () => {
         const [reservation] = reservations;
         const persistence = createExpirationService(reservations, () => null);
 
-        await run(persistence, () => persistence.service.expire(ADMIN, reservation.id, 'expire-first', EXPIRES_AT));
+        await run(persistence, () =>
+            persistence.service.expire(
+                ADMIN,
+                { reservationId: reservation.id, idempotencyKey: 'expire-first' },
+                EXPIRES_AT
+            )
+        );
         await expect(
-            run(persistence, () => persistence.service.expire(ADMIN, reservation.id, 'expire-second', EXPIRES_AT))
+            run(persistence, () =>
+                persistence.service.expire(
+                    ADMIN,
+                    { reservationId: reservation.id, idempotencyKey: 'expire-second' },
+                    EXPIRES_AT
+                )
+            )
         ).rejects.toThrow(ConflictException);
 
         expect(order.status).toBe(OrderStatus.CANCELLED);
@@ -233,8 +301,7 @@ describe('order expiration', () => {
         await expect(
             persistence.service.expire(
                 { memberId: 1n, role: MemberRole.SELLER },
-                reservations[0].id,
-                'expire',
+                { reservationId: reservations[0].id, idempotencyKey: 'expire' },
                 EXPIRES_AT
             )
         ).rejects.toThrow(ForbiddenException);
@@ -326,15 +393,15 @@ describe('order expiration', () => {
     });
 });
 
-function run<T>(persistence: { requestContextSource: EntityManager }, work: () => Promise<T>): Promise<T> {
+const run = <T>(persistence: { readonly requestContextSource: EntityManager }, work: () => Promise<T>): Promise<T> => {
     return RequestContext.create(persistence.requestContextSource, work);
-}
+};
 
-function createExpirationService(
+const createExpirationService = (
     reservations: readonly InventoryReservationEntity[],
     findMovement: (where: { readonly idempotencyKey?: string }) => InventoryMovementEntity | null,
     onPersist: (entity: object) => void = () => undefined
-) {
+) => {
     const order = reservations[0].orderItem.order;
     const item = reservations[0].orderItem.item;
     const persist = vi.fn(onPersist);
@@ -377,14 +444,16 @@ function createExpirationService(
     const service = new OrderExpirationService(entityManager, reservationRepository, inventory);
 
     return { service, inventory, persist, lockLog, entityManager, candidateFind, requestContextSource };
-}
+};
 
-function createExpiringOrder(quantities: readonly number[]): {
+const createExpiringOrder = (
+    quantities: readonly number[]
+): {
     item: ItemEntity;
     order: OrderEntity;
     reservations: InventoryReservationEntity[];
     attempt: PaymentAttemptEntity;
-} {
+} => {
     const reserved = quantities.reduce((total, quantity) => total + quantity, 0);
     const item = { id: 1n, sku: 'sku-1', stock: 5 - reserved, deletedAt: null } as ItemEntity;
     const order = new OrderEntity();
@@ -412,4 +481,4 @@ function createExpiringOrder(quantities: readonly number[]): {
     attempt.id = 30n;
 
     return { item, order, reservations, attempt };
-}
+};

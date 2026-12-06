@@ -20,7 +20,7 @@ import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
 const describeMySql = process.env.MYSQL_INTEGRATION === '1' ? describe : describe.skip;
 
-describeMySql('Search outbox recovery MySQL integration', () => {
+describeMySql('검색 outbox 복구 MySQL 통합', () => {
     let orm: CoreMikroORM<MySqlDriver> | undefined;
 
     beforeAll(async () => {
@@ -53,7 +53,7 @@ describeMySql('Search outbox recovery MySQL integration', () => {
         }
     });
 
-    it('reclaims a stale lease without spending attempts, records DEAD_LETTER requeue evidence, then relays it', async () => {
+    it('시도 횟수를 쓰지 않고 오래된 lease를 회수하고, DEAD_LETTER 재큐 증거를 기록한 뒤 relay한다', async () => {
         const staleEventId = await createOutboxEvent(orm!);
         await setOutboxStatus(orm!, staleEventId, {
             status: SearchProjectionOutboxStatus.PROCESSING,
@@ -110,11 +110,11 @@ describeMySql('Search outbox recovery MySQL integration', () => {
     }, 60_000);
 });
 
-function enabledConfig(): OpenSearchConfig {
+const enabledConfig = (): OpenSearchConfig => {
     return { enabled: true } as OpenSearchConfig;
-}
+};
 
-async function createOutboxEvent(orm: CoreMikroORM<MySqlDriver>): Promise<bigint> {
+const createOutboxEvent = async (orm: CoreMikroORM<MySqlDriver>): Promise<bigint> => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const em = orm.em.fork();
     const seller = Object.assign(new MemberEntity(), {
@@ -140,26 +140,26 @@ async function createOutboxEvent(orm: CoreMikroORM<MySqlDriver>): Promise<bigint
     em.persist([seller, product, event]);
     await em.flush();
     return event.id;
-}
+};
 
-async function setOutboxStatus(
+const setOutboxStatus = async (
     orm: CoreMikroORM<MySqlDriver>,
     eventId: bigint,
     state: Pick<SearchProjectionOutboxEntity, 'status' | 'attempts' | 'leaseToken' | 'leasedUntil' | 'lastError'>
-): Promise<void> {
+): Promise<void> => {
     await orm.em.fork().nativeUpdate(SearchProjectionOutboxEntity, { id: eventId }, state);
-}
+};
 
-async function readOutbox(orm: CoreMikroORM<MySqlDriver>, eventId: bigint): Promise<SearchProjectionOutboxEntity> {
+const readOutbox = async (orm: CoreMikroORM<MySqlDriver>, eventId: bigint): Promise<SearchProjectionOutboxEntity> => {
     const event = await orm.em.fork().findOne(SearchProjectionOutboxEntity, { id: eventId });
     if (!event) throw new Error('Search outbox event was not found');
     return event;
-}
+};
 
-async function readRetryHistory(
+const readRetryHistory = async (
     orm: CoreMikroORM<MySqlDriver>,
     eventId: bigint
-): Promise<Array<{ previousAttempts: number; previousLastError: string | null; action: string; reason: string }>> {
+): Promise<Array<{ previousAttempts: number; previousLastError: string | null; action: string; reason: string }>> => {
     return orm.em.fork().execute(
         `SELECT previous_attempts AS previousAttempts,
                 previous_last_error AS previousLastError,
@@ -170,4 +170,4 @@ async function readRetryHistory(
           ORDER BY id`,
         [eventId.toString()]
     );
-}
+};

@@ -36,7 +36,7 @@ import { DatabaseSeeder } from '~/infra/database/seeders/DatabaseSeeder.js';
 
 const describeWebhookRecovery = process.env.MYSQL_INTEGRATION === '1' ? describe : describe.skip;
 
-describeWebhookRecovery('Payment webhook recovery MySQL integration', () => {
+describeWebhookRecovery('결제 Webhook 복구 MySQL 통합', () => {
     let orm: CoreMikroORM<MySqlDriver> | undefined;
     let customer: JwtPayload;
     let itemId: bigint;
@@ -248,7 +248,11 @@ describeWebhookRecovery('Payment webhook recovery MySQL integration', () => {
             providerPaymentId: webhook.providerPaymentId,
             payloadHash,
         });
-        await services.webhook.failWebhook(webhook.provider, webhook.providerEventId, 'legacy missing attempt');
+        await services.webhook.failWebhook({
+            provider: webhook.provider,
+            providerEventId: webhook.providerEventId,
+            errorMessage: 'legacy missing attempt',
+        });
         expect(
             await orm!.em.fork().findOneOrFail(PaymentWebhookEventEntity, {
                 provider: webhook.provider,
@@ -566,7 +570,11 @@ describeWebhookRecovery('Payment webhook recovery MySQL integration', () => {
 
         const recover = recovery.recoverStoredWebhook(command.provider, command.providerEventId);
         await recoveryRead.promise;
-        await setup.webhook.failWebhook(command.provider, command.providerEventId, 'admin stopped recovery');
+        await setup.webhook.failWebhook({
+            provider: command.provider,
+            providerEventId: command.providerEventId,
+            errorMessage: 'admin stopped recovery',
+        });
         allowRecovery.resolve();
 
         await expect(recover).resolves.toEqual({
@@ -588,7 +596,7 @@ describeWebhookRecovery('Payment webhook recovery MySQL integration', () => {
     }, 30_000);
 });
 
-function createServices(em: EntityManager) {
+const createServices = (em: EntityManager) => {
     const inventory = new InventoryService(
         em,
         em.getRepository(ItemEntity),
@@ -617,9 +625,9 @@ function createServices(em: EntityManager) {
         payment,
         webhook: new PaymentWebhookService(em, attemptRepository, transactionRepository, webhookRepository, payment),
     };
-}
+};
 
-function webhookCommand(prefix: string) {
+const webhookCommand = (prefix: string) => {
     return {
         provider: 'mysql-webhook-recovery',
         providerEventId: `${prefix}-event`,
@@ -628,7 +636,7 @@ function webhookCommand(prefix: string) {
         outcome: PaymentWebhookOutcome.CAPTURED,
         providerTransactionId: `${prefix}-capture`,
     };
-}
+};
 
 interface SqlConnection {
     executeQuery(query: {
@@ -638,21 +646,21 @@ interface SqlConnection {
     }): Promise<unknown>;
 }
 
-async function setSeoulSessionTimeZone(connection: unknown): Promise<void> {
+const setSeoulSessionTimeZone = async (connection: unknown): Promise<void> => {
     await (connection as SqlConnection).executeQuery({
         sql: "SET time_zone = '+09:00'",
         parameters: [],
         queryId: Symbol('payment-webhook-recovery-test-time-zone'),
     });
-}
+};
 
-function passThroughLock(): DistributedLockService {
+const passThroughLock = (): DistributedLockService => {
     return {
         run: <T>(_resources: readonly string[], task: () => Promise<T>) => task(),
     } as unknown as DistributedLockService;
-}
+};
 
-async function seedDatabase(em: EntityManager): Promise<void> {
+const seedDatabase = async (em: EntityManager): Promise<void> => {
     const previousPassword = process.env.DEMO_SEED_PASSWORD;
     const previousSecret = process.env.SECRET;
     process.env.DEMO_SEED_PASSWORD = 'mysql-integration-password';
@@ -663,9 +671,9 @@ async function seedDatabase(em: EntityManager): Promise<void> {
         restoreEnvironment('DEMO_SEED_PASSWORD', previousPassword);
         restoreEnvironment('SECRET', previousSecret);
     }
-}
+};
 
-function restoreEnvironment(name: string, value: string | undefined): void {
+const restoreEnvironment = (name: string, value: string | undefined): void => {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
-}
+};

@@ -14,9 +14,11 @@ export const ORDER_INVENTORY_PORT = Symbol('ORDER_INVENTORY_PORT');
  */
 export interface OrderInventoryPort {
     reserveForPlacementBatch(
-        lines: readonly { readonly orderItem: OrderItemEntity; readonly idempotencyKey: string }[],
-        expiresAt: Date,
-        orderNumber: string,
+        command: {
+            readonly lines: readonly { readonly orderItem: OrderItemEntity; readonly idempotencyKey: string }[];
+            readonly expiresAt: Date;
+            readonly orderNumber: string;
+        },
         now?: Date
     ): Promise<unknown>;
     releaseForCancellation(

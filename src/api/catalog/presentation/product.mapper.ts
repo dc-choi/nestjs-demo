@@ -3,7 +3,7 @@ import { PRODUCT_CURRENCY_CODE } from '~/api/catalog/domain/product.rules.js';
 import { ProductType } from '~/api/catalog/presentation/product.type.js';
 import { formatMoneyAmount } from '~/global/graphql/money-amount.js';
 
-export function toProductType(product: ProductReadResult): ProductType {
+export const toProductType = (product: ProductReadResult): ProductType => {
     return {
         id: product.id.toString(),
         slug: product.slug,
@@ -42,4 +42,4 @@ export function toProductType(product: ProductReadResult): ProductType {
         })),
         tags: product.tags,
     };
-}
+};

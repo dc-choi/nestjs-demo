@@ -58,7 +58,7 @@ export interface WinstonLogging {
     onApplicationShutdown(): Promise<void>;
 }
 
-export function createWinstonLogging(directory = 'logs_json'): WinstonLogging {
+export const createWinstonLogging = (directory = 'logs_json'): WinstonLogging => {
     const loggers: winston.Logger[] = [];
     const create = (options: winston.LoggerOptions) => {
         const logger = winston.createLogger(options);
@@ -107,4 +107,4 @@ export function createWinstonLogging(directory = 'logs_json'): WinstonLogging {
             return shutdown;
         },
     };
-}
+};

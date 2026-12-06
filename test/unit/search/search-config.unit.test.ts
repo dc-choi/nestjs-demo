@@ -3,14 +3,14 @@ import { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
-describe('Search config', () => {
-    it('is inert with safe local defaults when disabled', () => {
+describe('검색 config', () => {
+    it('비활성이면 안전한 로컬 기본값으로 아무 일도 하지 않는다', () => {
         const config = new OpenSearchConfig(createConfigService({ OPENSEARCH_ENABLED: false }));
         expect(config.enabled).toBe(false);
         expect(config.nodeUrl.href).toBe('http://127.0.0.1:9200/');
     });
 
-    it('requires an endpoint when enabled', () => {
+    it('활성이면 endpoint를 요구한다', () => {
         expect(
             () =>
                 new OpenSearchConfig(
@@ -21,7 +21,7 @@ describe('Search config', () => {
         ).toThrow('OPENSEARCH_NODE_URL is required');
     });
 
-    it('owns the runtime defaults for aliases and request timeout', () => {
+    it('alias와 요청 timeout의 런타임 기본값을 직접 정한다', () => {
         // env Joi schema는 기본값을 두지 않으므로 앱과 CLI의 기본값은 이 값이다.
         const config = new OpenSearchConfig(
             createConfigService({
@@ -35,7 +35,7 @@ describe('Search config', () => {
         expect(config.requestTimeoutMs).toBe(5_000);
     });
 
-    it('rejects a shared read and write alias', () => {
+    it('read와 write에 같은 alias를 쓰면 거부한다', () => {
         expect(
             () =>
                 new OpenSearchConfig(
@@ -50,7 +50,7 @@ describe('Search config', () => {
     });
 });
 
-function createConfigService(values: Record<string, unknown>): ConfigService {
+const createConfigService = (values: Record<string, unknown>): ConfigService => {
     // Explicit nulls prevent ConfigService from falling back to the shell environment.
     return new ConfigService({
         OPENSEARCH_ENABLED: null,
@@ -60,4 +60,4 @@ function createConfigService(values: Record<string, unknown>): ConfigService {
         OPENSEARCH_REQUEST_TIMEOUT_MS: null,
         ...values,
     });
-}
+};

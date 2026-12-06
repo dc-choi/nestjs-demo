@@ -5,7 +5,7 @@ import type { PaymentWebhookPayload } from '~/api/payment/presentation/payment-w
 import type { PaymentPayload } from '~/api/payment/presentation/payment.payload.js';
 import { formatMoneyAmount } from '~/global/graphql/money-amount.js';
 
-export function toPaymentPayload({ attempt, transaction }: PaymentResult): PaymentPayload {
+export const toPaymentPayload = ({ attempt, transaction }: PaymentResult): PaymentPayload => {
     if (attempt.id == null) throw new Error('저장되지 않은 결제 시도입니다.');
 
     return {
@@ -24,9 +24,9 @@ export function toPaymentPayload({ attempt, transaction }: PaymentResult): Payme
         },
         transaction: transaction ? toTransactionType(transaction, attempt.currencyCode) : null,
     };
-}
+};
 
-export function toPaymentWebhookPayload({ event, transaction }: PaymentWebhookResult): PaymentWebhookPayload {
+export const toPaymentWebhookPayload = ({ event, transaction }: PaymentWebhookResult): PaymentWebhookPayload => {
     if (event.id == null) throw new Error('저장되지 않은 Webhook 이벤트입니다.');
 
     return {
@@ -42,9 +42,12 @@ export function toPaymentWebhookPayload({ event, transaction }: PaymentWebhookRe
         },
         transaction: transaction ? toTransactionType(transaction, transaction.paymentAttempt.currencyCode) : null,
     };
-}
+};
 
-function toTransactionType(transaction: PaymentTransactionEntity, currencyCode: string): PaymentTransactionRecordType {
+const toTransactionType = (
+    transaction: PaymentTransactionEntity,
+    currencyCode: string
+): PaymentTransactionRecordType => {
     if (transaction.id == null) throw new Error('저장되지 않은 결제 거래입니다.');
 
     return {
@@ -57,4 +60,4 @@ function toTransactionType(transaction: PaymentTransactionEntity, currencyCode: 
         errorMessage: transaction.errorMessage,
         processedAt: transaction.processedAt,
     };
-}
+};

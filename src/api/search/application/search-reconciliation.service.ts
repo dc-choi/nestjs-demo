@@ -10,6 +10,12 @@ import { projectCatalogProduct } from '~/api/search/domain/catalog-projector.js'
 import { MAX_PRODUCT_REVISION, isIndexedDocumentCurrent } from '~/api/search/domain/product-search.document.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
+export interface SearchReconciliationOptions {
+    readonly repair?: boolean;
+    readonly batchSize?: number;
+    readonly maxSamples?: number;
+}
+
 export interface SearchReconciliationDifference {
     productId: string;
     kind: SearchReconciliationDifferenceKind;
@@ -37,7 +43,7 @@ export class SearchReconciliationService {
     ) {}
 
     async reconcile(
-        options: { repair?: boolean; batchSize?: number; maxSamples?: number } = {},
+        options: SearchReconciliationOptions = {},
         indexName = this.config.readAlias
     ): Promise<SearchReconciliationResult> {
         if (!/^[a-z0-9][a-z0-9_-]{0,254}$/.test(indexName)) throw new Error('Invalid reconciliation index');
@@ -53,7 +59,7 @@ export class SearchReconciliationService {
     }
 
     private async reconcileIndex(
-        options: { repair?: boolean; batchSize?: number; maxSamples?: number },
+        options: SearchReconciliationOptions,
         indexName: string,
         target?: CatalogWriteTarget
     ): Promise<SearchReconciliationResult> {
@@ -165,18 +171,18 @@ export class SearchReconciliationService {
     }
 }
 
-function recordDifference(
+const recordDifference = (
     result: SearchReconciliationResult,
     maxSamples: number,
     difference: SearchReconciliationDifference
-): void {
+): void => {
     result.differenceCount += 1;
     if (result.differences.length < maxSamples) result.differences.push(difference);
-}
+};
 
-function nextRevision(indexedRevision: number): number {
+const nextRevision = (indexedRevision: number): number => {
     if (!Number.isInteger(indexedRevision) || indexedRevision < 0 || indexedRevision >= MAX_PRODUCT_REVISION) {
         throw new Error(`Cannot derive a deletion revision after indexed revision ${indexedRevision}`);
     }
     return indexedRevision + 1;
-}
+};

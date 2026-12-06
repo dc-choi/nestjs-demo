@@ -8,7 +8,7 @@ export const GRAPHQL_ID_MAX_LENGTH = 19;
 const MAX_SIGNED_BIGINT = 9_223_372_036_854_775_807n;
 
 /** Converts a GraphQL `ID` string into a `bigint` primary key, rejecting anything MySQL could not store. */
-export function parseGraphqlId(value: string, field: string): bigint {
+export const parseGraphqlId = (value: string, field: string): bigint => {
     if (value.length > GRAPHQL_ID_MAX_LENGTH || !GRAPHQL_ID_PATTERN.test(value)) {
         throw new BadRequestException(invalidValue(field));
     }
@@ -17,4 +17,4 @@ export function parseGraphqlId(value: string, field: string): bigint {
     if (id > MAX_SIGNED_BIGINT) throw new BadRequestException(invalidValue(field));
 
     return id;
-}
+};

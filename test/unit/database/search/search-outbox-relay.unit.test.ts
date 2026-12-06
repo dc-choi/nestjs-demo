@@ -5,8 +5,8 @@ import {
     SearchOutboxRelay,
 } from '~/api/search/application/search-outbox.relay.js';
 
-describe('Search outbox relay', () => {
-    it('does not claim rows while OpenSearch is disabled', async () => {
+describe('검색 outbox relay', () => {
+    it('OpenSearch가 비활성화된 동안에는 행을 선점하지 않는다', async () => {
         const orm = {
             em: {
                 fork: vi.fn(() => {
@@ -22,7 +22,7 @@ describe('Search outbox relay', () => {
         expect(worker.synchronize).not.toHaveBeenCalled();
     });
 
-    it('does not claim rows after cancellation', async () => {
+    it('취소된 뒤에는 행을 선점하지 않는다', async () => {
         const fork = vi.fn(() => {
             throw new Error('The outbox must not be queried after cancellation');
         });
@@ -41,7 +41,7 @@ describe('Search outbox relay', () => {
         expect(fork).not.toHaveBeenCalled();
     });
 
-    it('claims each row immediately before it runs and does not preclaim a cancelled tail', async () => {
+    it('각 행을 실행 직전에 선점하고 취소된 뒤쪽 행은 미리 선점하지 않는다', async () => {
         const controller = new AbortController();
         const execute = vi.fn(async (sql: string) => {
             if (sql.includes('SELECT id, product_id'))
@@ -67,7 +67,7 @@ describe('Search outbox relay', () => {
         expect(execute.mock.calls.filter(([sql]) => String(sql).includes('SELECT id, product_id'))).toHaveLength(1);
     });
 
-    it('only increments attempts after a genuine processing failure', async () => {
+    it('실제 처리 실패 뒤에만 시도 횟수를 늘린다', async () => {
         const execute = vi.fn(async (sql: string) => {
             if (sql.includes('SELECT id, product_id')) {
                 return execute.mock.calls.filter(([statement]) => String(statement).includes('SELECT id, product_id'))
@@ -90,7 +90,7 @@ describe('Search outbox relay', () => {
         expect((failureCall as unknown as readonly unknown[])[1]).toEqual(expect.arrayContaining(['DEAD_LETTER']));
     });
 
-    it('does not alter a row after ownership is lost', async () => {
+    it('소유권을 잃은 행은 변경하지 않는다', async () => {
         const execute = vi.fn(async (sql: string) => {
             if (sql.includes('SELECT id, product_id')) {
                 return execute.mock.calls.filter(([statement]) => String(statement).includes('SELECT id, product_id'))
@@ -113,7 +113,7 @@ describe('Search outbox relay', () => {
         ).toBe(false);
     });
 
-    it('renews a slow row with its owner token before completing it', async () => {
+    it('처리가 느린 행은 완료 전에 소유자 토큰으로 lease를 갱신한다', async () => {
         vi.useFakeTimers();
         let complete: (() => void) | undefined;
         const execute = vi.fn(async (sql: string) => {
@@ -140,7 +140,7 @@ describe('Search outbox relay', () => {
         vi.useRealTimers();
     });
 
-    it('defers maintenance-blocked work without consuming its failure budget or claiming the next row', async () => {
+    it('점검 때문에 막힌 작업은 실패 횟수를 소모하거나 다음 행을 선점하지 않고 미룬다', async () => {
         const execute = vi.fn(async (sql: string) => {
             if (sql.includes('SELECT id, product_id'))
                 return [{ id: '1', product_id: '10', product_revision: 1, attempts: 9 }];
@@ -164,10 +164,10 @@ describe('Search outbox relay', () => {
     });
 });
 
-function ormFor(execute: ReturnType<typeof vi.fn>) {
+const ormFor = (execute: ReturnType<typeof vi.fn>) => {
     const em = {
         execute,
         transactional: async <T>(callback: (tx: { execute: typeof execute }) => Promise<T>) => callback({ execute }),
     };
     return { em: { fork: vi.fn(() => em) } };
-}
+};

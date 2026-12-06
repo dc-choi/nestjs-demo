@@ -10,8 +10,8 @@ import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
 const target = { indexName: 'catalog-v1', writeAlias: 'catalog-v1-projection' };
 
-describe('Catalog search worker', () => {
-    it('rereads and indexes the current primary revision for an older event', async () => {
+describe('카탈로그 검색 worker', () => {
+    it('오래된 이벤트도 기본 DB의 현재 revision을 다시 읽어 색인한다', async () => {
         const source = createSource({ revision: 2 });
         const { worker, indexManager } = createWorker(source);
 
@@ -23,7 +23,7 @@ describe('Catalog search worker', () => {
         );
     });
 
-    it('rejects an event revision ahead of the primary state', async () => {
+    it('기본 DB 상태보다 앞선 이벤트 revision은 거부한다', async () => {
         const source = createSource({ revision: 2 });
         const { worker, indexManager } = createWorker(source);
 
@@ -31,7 +31,7 @@ describe('Catalog search worker', () => {
         expect(indexManager.writeExternal).not.toHaveBeenCalled();
     });
 
-    it('treats a repeated delete of an already absent document as converged', async () => {
+    it('이미 없는 문서를 다시 삭제하면 수렴한 것으로 본다', async () => {
         const source = createSource({ revision: 3, status: 'CLOSED' });
         const { worker, indexManager } = createWorker(source);
         indexManager.deleteExternal.mockRejectedValue(new CatalogWriteConflictError());
@@ -42,7 +42,7 @@ describe('Catalog search worker', () => {
         expect(indexManager.getDocument).toHaveBeenCalledWith(target.indexName, '1');
     });
 
-    it('rethrows a write failure that is not a conflict without a convergence check', async () => {
+    it('충돌이 아닌 쓰기 실패는 수렴 확인 없이 다시 던진다', async () => {
         const source = createSource();
         const { worker, indexManager } = createWorker(source);
         indexManager.writeExternal.mockRejectedValue(new Error('mapping rejected'));
@@ -51,7 +51,7 @@ describe('Catalog search worker', () => {
         expect(indexManager.getDocument).not.toHaveBeenCalled();
     });
 
-    it('accepts an absent-document Bulk delete through the real manager', async () => {
+    it('실제 manager를 거친 Bulk 삭제에서 문서가 없는 응답을 허용한다', async () => {
         const request = vi.fn().mockResolvedValue({
             errors: false,
             items: [{ delete: { _id: '1', status: 404, result: 'not_found' } }],
@@ -76,7 +76,7 @@ describe('Catalog search worker', () => {
         );
     });
 
-    it('pins the target before reading a revision that can become stale during cutover', async () => {
+    it('cutover 중 낡을 수 있는 revision을 읽기 전에 대상을 고정한다', async () => {
         const source = createSource();
         const { worker, reader, indexManager } = createWorker(source);
         reader.findById.mockImplementation(async () => {
@@ -93,7 +93,7 @@ describe('Catalog search worker', () => {
         expect(indexManager.writeExternal).toHaveBeenCalledWith(expect.anything(), target);
     });
 
-    it('does not read or write after losing the admission lock while resolving the target', async () => {
+    it('대상을 확인하는 중 admission lock을 잃으면 읽기와 쓰기를 하지 않는다', async () => {
         const { reader, indexManager } = createWorker(createSource());
         const assertOwnership = vi.fn().mockRejectedValue(new Error('lock connection lost'));
         const worker = new CatalogProductSynchronizer(
@@ -110,7 +110,7 @@ describe('Catalog search worker', () => {
     });
 });
 
-function createWorker(source: CatalogProductProjectionSource) {
+const createWorker = (source: CatalogProductProjectionSource) => {
     const reader = { findById: vi.fn(async () => source) };
     const indexManager = {
         resolveWriteTarget: vi.fn(async () => target),
@@ -124,11 +124,11 @@ function createWorker(source: CatalogProductProjectionSource) {
         maintenance
     );
     return { worker, reader, indexManager };
-}
+};
 
-function createSource(
+const createSource = (
     overrides: Partial<Pick<CatalogProductProjectionSource, 'revision' | 'status'>> = {}
-): CatalogProductProjectionSource {
+): CatalogProductProjectionSource => {
     return {
         id: 1n,
         revision: 1,
@@ -157,7 +157,7 @@ function createSource(
         media: [],
         ...overrides,
     };
-}
+};
 
 const maintenance = {
     withProjection: async <T>(work: (assert: () => Promise<void>) => Promise<T>) => work(async () => undefined),

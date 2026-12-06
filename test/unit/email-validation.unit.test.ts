@@ -6,7 +6,7 @@ import { SignupInput } from '~/api/member/presentation/signup.input.js';
 const validEmails = ['alice+shop@example.com', 'alice@example.technology'];
 const invalidEmails = ['alice..shop@example.com', 'alice@-example.com'];
 
-describe('email input validation', () => {
+describe('이메일 입력 검증', () => {
     for (const [inputName, createInput] of Object.entries({
         login: (email: string) => Object.assign(new LoginInput(), { email, password: 'password' }),
         signup: (email: string) =>
@@ -17,11 +17,11 @@ describe('email input validation', () => {
                 phone: '01012345678',
             }),
     })) {
-        it.each(validEmails)(`${inputName} accepts %s`, (email) => {
+        it.each(validEmails)(`${inputName} 입력은 %s 이메일을 허용한다`, (email) => {
             expect(validateSync(createInput(email))).toEqual([]);
         });
 
-        it.each(invalidEmails)(`${inputName} rejects %s`, (email) => {
+        it.each(invalidEmails)(`${inputName} 입력은 %s 이메일을 거부한다`, (email) => {
             expect(validateSync(createInput(email)).some(({ property }) => property === 'email')).toBe(true);
         });
     }

@@ -24,8 +24,8 @@ const requiredEnv = {
     REDIS_URL: 'redis://127.0.0.1:6379',
 };
 
-describe('application env validation', () => {
-    it('leaves TRUST_PROXY unset by default so req.ip stays the TCP peer', () => {
+describe('애플리케이션 환경 변수 검증', () => {
+    it('기본값에서는 req.ip가 TCP peer 주소로 남도록 TRUST_PROXY를 설정하지 않는다', () => {
         const { error, value } = envValidationSchema.validate(requiredEnv);
 
         expect(error).toBeUndefined();
@@ -35,20 +35,23 @@ describe('application env validation', () => {
     it.each([
         ['1', 1],
         ['loopback, 10.0.0.0/8', 'loopback, 10.0.0.0/8'],
-    ])('converts TRUST_PROXY=%s to the Express setting %j', (raw, expected) => {
+    ])('TRUST_PROXY=%s 입력은 Express 설정 %j 값으로 변환한다', (raw, expected) => {
         const { error, value } = envValidationSchema.validate({ ...requiredEnv, TRUST_PROXY: raw });
 
         expect(error).toBeUndefined();
         expect(value?.TRUST_PROXY).toBe(expected);
     });
 
-    it.each(['true', 'FALSE'])('rejects TRUST_PROXY=%s because trust-all lets clients forge their IP', (raw) => {
-        expect(envValidationSchema.validate({ ...requiredEnv, TRUST_PROXY: raw }).error?.message).toContain(
-            'TRUST_PROXY'
-        );
-    });
+    it.each(['true', 'FALSE'])(
+        'TRUST_PROXY=%s 입력은 전부 신뢰하면 클라이언트가 IP를 위조할 수 있으므로 거부한다',
+        (raw) => {
+            expect(envValidationSchema.validate({ ...requiredEnv, TRUST_PROXY: raw }).error?.message).toContain(
+                'TRUST_PROXY'
+            );
+        }
+    );
 
-    it('requires a dedicated JWT_SECRET to be at least 32 characters', () => {
+    it('전용 JWT_SECRET은 32자 이상이어야 한다', () => {
         expect(envValidationSchema.validate({ ...requiredEnv, JWT_SECRET: 'short' }).error?.message).toContain(
             'JWT_SECRET'
         );
@@ -56,7 +59,7 @@ describe('application env validation', () => {
 });
 
 describe('resolveJwtSecret', () => {
-    it('prefers JWT_SECRET and falls back to the legacy SECRET', () => {
+    it('JWT_SECRET을 우선하고 없으면 레거시 SECRET으로 대체한다', () => {
         const jwtSecret = 'dedicated-jwt-secret-with-32-characters';
 
         expect(resolveJwtSecret(config({ JWT_SECRET: jwtSecret, SECRET: 'legacy-secret' }))).toBe(jwtSecret);
@@ -64,10 +67,10 @@ describe('resolveJwtSecret', () => {
     });
 });
 
-function config(values: Record<string, unknown>): ConfigService<EnvConfig, true> {
+const config = (values: Record<string, unknown>): ConfigService<EnvConfig, true> => {
     // Explicit nulls keep the shell environment out of ConfigService; `??` still treats them as missing.
     return new ConfigService({ JWT_SECRET: null, SECRET: null, ...values }) as unknown as ConfigService<
         EnvConfig,
         true
     >;
-}
+};

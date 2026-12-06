@@ -17,7 +17,7 @@ describe('MemberService', () => {
         password: 'password',
         phone: '01012345678',
     };
-    function createService(insert: ReturnType<typeof vi.fn>, passwordService: PasswordService, find = vi.fn()) {
+    const createService = (insert: ReturnType<typeof vi.fn>, passwordService: PasswordService, find = vi.fn()) => {
         const repository = {
             insert,
             find,
@@ -31,7 +31,7 @@ describe('MemberService', () => {
             eventBus,
             find,
         };
-    }
+    };
 
     it('회원 생성 후 가입 이벤트와 CUSTOMER 응답을 반환한다', async () => {
         const insert = vi.fn<() => Promise<bigint>>().mockResolvedValue(1n);

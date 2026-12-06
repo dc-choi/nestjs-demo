@@ -43,7 +43,7 @@ import { DatabaseSeeder } from '~/infra/database/seeders/DatabaseSeeder.js';
 
 const describeCommerceMySql = process.env.MYSQL_INTEGRATION === '1' ? describe : describe.skip;
 
-describeCommerceMySql('Commerce lifecycle MySQL integration', () => {
+describeCommerceMySql('커머스 생명주기 MySQL 통합', () => {
     let orm: CoreMikroORM<MySqlDriver> | undefined;
     let customer: JwtPayload;
     let admin: JwtPayload;
@@ -171,8 +171,18 @@ describeCommerceMySql('Commerce lifecycle MySQL integration', () => {
             idempotencyKey: 'mysql-second-fulfillment',
             items: [{ orderItemId, quantity: 1 }],
         });
-        await deliver(services.fulfillment, admin, first.id, 'mysql-tracking-1');
-        await deliver(services.fulfillment, admin, second.id, 'mysql-tracking-2');
+        await deliver({
+            fulfillmentService: services.fulfillment,
+            actor: admin,
+            fulfillmentId: first.id,
+            trackingNumber: 'mysql-tracking-1',
+        });
+        await deliver({
+            fulfillmentService: services.fulfillment,
+            actor: admin,
+            fulfillmentId: second.id,
+            trackingNumber: 'mysql-tracking-2',
+        });
 
         const completedState = await readOrderState(orm!.em.fork(), placed.id);
         expect(completedState.order.status).toBe(OrderStatus.COMPLETED);
@@ -595,8 +605,8 @@ describeCommerceMySql('Commerce lifecycle MySQL integration', () => {
     }, 30_000);
 
     it.each([
-        ['same idempotency key', false],
-        ['same provider transaction ID', true],
+        ['같은 멱등성 키', false],
+        ['같은 provider 거래 ID', true],
     ])(
         '커밋 전 발견 조회를 한 매입 재시도는 %s를 현재 읽기로 찾는다',
         async (_case, differentKey) => {
@@ -725,7 +735,7 @@ describeCommerceMySql('Commerce lifecycle MySQL integration', () => {
     }, 30_000);
 });
 
-function createServices(em: EntityManager, distributedLock: DistributedLockService) {
+const createServices = (em: EntityManager, distributedLock: DistributedLockService) => {
     const inventory = new InventoryService(
         em,
         em.getRepository(ItemEntity),
@@ -760,9 +770,9 @@ function createServices(em: EntityManager, distributedLock: DistributedLockServi
         ),
         fulfillment: new FulfillmentService(em, em.getRepository(OrderEntity), em.getRepository(FulfillmentEntity)),
     };
-}
+};
 
-async function readOrderState(em: EntityManager, orderId: bigint) {
+const readOrderState = async (em: EntityManager, orderId: bigint) => {
     const order = await em.findOneOrFail(OrderEntity, { id: orderId });
     const orderItems = await em.find(
         OrderItemEntity,
@@ -796,26 +806,28 @@ async function readOrderState(em: EntityManager, orderId: bigint) {
         fulfillments: await em.find(FulfillmentEntity, { order: orderId }, { orderBy: { id: 'asc' } }),
         histories: await em.find(OrderStatusHistoryEntity, { order: orderId }, { orderBy: { id: 'asc' } }),
     };
+};
+
+interface DeliverParams {
+    readonly fulfillmentService: FulfillmentService;
+    readonly actor: JwtPayload;
+    readonly fulfillmentId: bigint;
+    readonly trackingNumber: string;
 }
 
-async function deliver(
-    fulfillmentService: FulfillmentService,
-    actor: JwtPayload,
-    fulfillmentId: bigint,
-    trackingNumber: string
-): Promise<void> {
+const deliver = async ({ fulfillmentService, actor, fulfillmentId, trackingNumber }: DeliverParams): Promise<void> => {
     await fulfillmentService.pack(actor, fulfillmentId);
     await fulfillmentService.ship(actor, { fulfillmentId, carrier: 'mysql-carrier', trackingNumber });
     await fulfillmentService.deliver(actor, fulfillmentId);
-}
+};
 
-function passThroughLock(): DistributedLockService {
+const passThroughLock = (): DistributedLockService => {
     return {
         run: <T>(_resources: readonly string[], task: () => Promise<T>) => task(),
     } as unknown as DistributedLockService;
-}
+};
 
-function concurrentPassThroughLock(participants: number): DistributedLockService {
+const concurrentPassThroughLock = (participants: number): DistributedLockService => {
     let arrivals = 0;
     let release: (() => void) | undefined;
     const gate = new Promise<void>((resolve) => {
@@ -829,9 +841,9 @@ function concurrentPassThroughLock(participants: number): DistributedLockService
             return task();
         },
     } as unknown as DistributedLockService;
-}
+};
 
-async function seedDatabase(em: EntityManager): Promise<void> {
+const seedDatabase = async (em: EntityManager): Promise<void> => {
     const previousPassword = process.env.DEMO_SEED_PASSWORD;
     const previousSecret = process.env.SECRET;
     process.env.DEMO_SEED_PASSWORD = 'mysql-integration-password';
@@ -842,9 +854,9 @@ async function seedDatabase(em: EntityManager): Promise<void> {
         restoreEnvironment('DEMO_SEED_PASSWORD', previousPassword);
         restoreEnvironment('SECRET', previousSecret);
     }
-}
+};
 
-function restoreEnvironment(name: string, value: string | undefined): void {
+const restoreEnvironment = (name: string, value: string | undefined): void => {
     if (value === undefined) delete process.env[name];
     else process.env[name] = value;
-}
+};

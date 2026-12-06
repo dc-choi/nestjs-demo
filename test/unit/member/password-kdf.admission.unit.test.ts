@@ -3,7 +3,7 @@ import { PasswordKdfSaturatedError } from '~/api/member/application/password-kdf
 import { PasswordKdfAdmission } from '~/api/member/application/password-kdf.admission.js';
 
 describe('PasswordKdfAdmission', () => {
-    it('fails immediately when full and admits work after the running KDF completes', async () => {
+    it('슬롯이 가득 차면 즉시 실패하고 실행 중인 KDF가 끝나면 작업을 받아들인다', async () => {
         const admission = new PasswordKdfAdmission(1);
         let release!: () => void;
         const running = admission.run(
@@ -21,7 +21,7 @@ describe('PasswordKdfAdmission', () => {
         await expect(admission.run(async () => 'available')).resolves.toBe('available');
     });
 
-    it('releases a slot when a KDF fails', async () => {
+    it('KDF가 실패하면 슬롯을 반환한다', async () => {
         const admission = new PasswordKdfAdmission(1);
 
         await expect(

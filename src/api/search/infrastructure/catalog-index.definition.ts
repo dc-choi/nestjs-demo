@@ -102,11 +102,14 @@ export const catalogNoriIndexDefinition = {
     },
 } as const;
 
-export function createCatalogIndexName(buildId: string, analyzer: CatalogAnalyzer = CatalogAnalyzer.STANDARD): string {
+export const createCatalogIndexName = (
+    buildId: string,
+    analyzer: CatalogAnalyzer = CatalogAnalyzer.STANDARD
+): string => {
     const normalizedBuildId = buildId.trim().toLowerCase();
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(normalizedBuildId)) {
         throw new Error('OpenSearch build ID must contain only lowercase letters, numbers, underscores, or hyphens');
     }
     const family = analyzer === CatalogAnalyzer.NORI ? CATALOG_NORI_INDEX_FAMILY : CATALOG_INDEX_FAMILY;
     return `${family}-${normalizedBuildId}`;
-}
+};

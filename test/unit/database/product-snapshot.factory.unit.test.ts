@@ -52,7 +52,7 @@ describe('createProductSnapshotPayload', () => {
     });
 });
 
-function createProductGraph(): ProductEntity {
+const createProductGraph = (): ProductEntity => {
     const product = Object.assign(new ProductEntity(), {
         id: 9_007_199_254_740_993n,
         seller: Object.assign(new MemberEntity(), { id: 9_007_199_254_740_994n }),
@@ -63,11 +63,25 @@ function createProductGraph(): ProductEntity {
         status: ProductStatus.ACTIVE,
     });
 
-    const color = createOption(product, 21n, 'color', '색상', 1, [
-        createOptionValue(31n, 'white', '흰색', 1),
-        createOptionValue(32n, 'black', '검정', 0),
-    ]);
-    const size = createOption(product, 22n, 'size', '크기', 0, [createOptionValue(33n, 'large', 'L', 0)]);
+    const color = createOption({
+        product,
+        id: 21n,
+        code: 'color',
+        name: '색상',
+        sequence: 1,
+        values: [
+            createOptionValue({ id: 31n, code: 'white', name: '흰색', sequence: 1 }),
+            createOptionValue({ id: 32n, code: 'black', name: '검정', sequence: 0 }),
+        ],
+    });
+    const size = createOption({
+        product,
+        id: 22n,
+        code: 'size',
+        name: '크기',
+        sequence: 0,
+        values: [createOptionValue({ id: 33n, code: 'large', name: 'L', sequence: 0 })],
+    });
     product.options = new Collection(product, [color, size]);
 
     const laterItem = createItem(product, 11n, 1);
@@ -80,17 +94,17 @@ function createProductGraph(): ProductEntity {
     deletedItem.deletedAt = new Date('2026-09-04T00:00:00.000Z');
     product.items = new Collection(product, [laterItem, deletedItem, firstItem]);
 
-    const root = createCategory(40n, '의류', 'clothing', null);
-    const tops = createCategory(42n, '상의', 'tops', root);
-    const basics = createCategory(41n, '기본', 'basics', root);
+    const root = createCategory({ id: 40n, name: '의류', slug: 'clothing', parent: null });
+    const tops = createCategory({ id: 42n, name: '상의', slug: 'tops', parent: root });
+    const basics = createCategory({ id: 41n, name: '기본', slug: 'basics', parent: root });
     product.categories = new Collection(product, [
         Object.assign(new ProductCategoryEntity(), { product, category: basics, sequence: 1 }),
         Object.assign(new ProductCategoryEntity(), { product, category: tops, sequence: 0 }),
     ]);
 
     product.media = new Collection(product, [
-        createMedia(product, 51n, ProductMediaRole.THUMBNAIL, 0, 61n),
-        createMedia(product, 52n, ProductMediaRole.GALLERY, 0, 62n),
+        createMedia({ product, id: 51n, role: ProductMediaRole.THUMBNAIL, sequence: 0, assetId: 61n }),
+        createMedia({ product, id: 52n, role: ProductMediaRole.GALLERY, sequence: 0, assetId: 62n }),
     ]);
     product.tags = new Collection(product, [
         Object.assign(new ProductTagEntity(), { product, value: '상의', sequence: 1 }),
@@ -98,27 +112,38 @@ function createProductGraph(): ProductEntity {
     ]);
 
     return product;
+};
+
+interface CreateOptionInput {
+    readonly product: ProductEntity;
+    readonly id: bigint;
+    readonly code: string;
+    readonly name: string;
+    readonly sequence: number;
+    readonly values: readonly ProductOptionValueEntity[];
 }
 
-function createOption(
-    product: ProductEntity,
-    id: bigint,
-    code: string,
-    name: string,
-    sequence: number,
-    values: ProductOptionValueEntity[]
-): ProductOptionEntity {
+const createOption = ({ product, id, code, name, sequence, values }: CreateOptionInput): ProductOptionEntity => {
     const option = Object.assign(new ProductOptionEntity(), { product, id, code, name, sequence, isRequired: true });
-    values.forEach((value) => (value.option = option));
-    option.values = new Collection(option, values);
+    for (const value of values) {
+        value.option = option;
+    }
+    option.values = new Collection(option, [...values]);
     return option;
+};
+
+interface CreateOptionValueInput {
+    readonly id: bigint;
+    readonly code: string;
+    readonly name: string;
+    readonly sequence: number;
 }
 
-function createOptionValue(id: bigint, code: string, name: string, sequence: number): ProductOptionValueEntity {
+const createOptionValue = ({ id, code, name, sequence }: CreateOptionValueInput): ProductOptionValueEntity => {
     return Object.assign(new ProductOptionValueEntity(), { id, code, name, sequence });
-}
+};
 
-function createItem(product: ProductEntity, id: bigint, sequence: number): ItemEntity {
+const createItem = (product: ProductEntity, id: bigint, sequence: number): ItemEntity => {
     return Object.assign(new ItemEntity(), {
         product,
         id,
@@ -134,27 +159,36 @@ function createItem(product: ProductEntity, id: bigint, sequence: number): ItemE
         optionSignature: `${id}`.padStart(64, '0'),
         deletedAt: null,
     });
-}
+};
 
-function createSelection(
+const createSelection = (
     item: ItemEntity,
     option: ProductOptionEntity,
     value: ProductOptionValueEntity
-): ItemOptionValueEntity {
+): ItemOptionValueEntity => {
     return Object.assign(new ItemOptionValueEntity(), { item, option, value });
+};
+
+interface CreateCategoryInput {
+    readonly id: bigint;
+    readonly name: string;
+    readonly slug: string;
+    readonly parent: CategoryEntity | null;
 }
 
-function createCategory(id: bigint, name: string, slug: string, parent: CategoryEntity | null): CategoryEntity {
+const createCategory = ({ id, name, slug, parent }: CreateCategoryInput): CategoryEntity => {
     return Object.assign(new CategoryEntity(), { id, name, slug, parent });
+};
+
+interface CreateMediaInput {
+    readonly product: ProductEntity;
+    readonly id: bigint;
+    readonly role: ProductMediaRole;
+    readonly sequence: number;
+    readonly assetId: bigint;
 }
 
-function createMedia(
-    product: ProductEntity,
-    id: bigint,
-    role: ProductMediaRole,
-    sequence: number,
-    assetId: bigint
-): ProductMediaEntity {
+const createMedia = ({ product, id, role, sequence, assetId }: CreateMediaInput): ProductMediaEntity => {
     const asset = Object.assign(new MediaAssetEntity(), {
         id: assetId,
         storageKey: `products/${assetId}`,
@@ -166,4 +200,4 @@ function createMedia(
         height: 100,
     });
     return Object.assign(new ProductMediaEntity(), { product, id, role, sequence, altText: null, asset });
-}
+};

@@ -27,7 +27,7 @@ const sendGraphqlRequest = async <T>(query: string, requestId: string, variables
 };
 
 describe('GraphQL API', () => {
-    it('exposes search health without requiring OpenSearch when disabled', async () => {
+    it('비활성이면 OpenSearch 없이도 검색 health를 노출한다', async () => {
         const response = await fetch(new URL('/health/search', endpoint), {
             signal: AbortSignal.timeout(5_000),
         });
@@ -36,7 +36,7 @@ describe('GraphQL API', () => {
         expect(response.status).toBe(200);
     });
 
-    it('accepts a GraphQL request and propagates x-request-id', async () => {
+    it('GraphQL 요청을 받아들이고 x-request-id를 전파한다', async () => {
         const requestId = 'graphql-e2e-smoke';
         const { response, body } = await sendGraphqlRequest<{ __typename: 'Query' }>(
             'query GraphqlSmoke { __typename }',
@@ -48,7 +48,7 @@ describe('GraphQL API', () => {
         expect(body).toEqual({ data: { __typename: 'Query' } });
     });
 
-    it('rejects placeOrder without a bearer token', async () => {
+    it('bearer token 없는 placeOrder를 거부한다', async () => {
         const requestId = 'graphql-e2e-unauthorized';
         const { response, body } = await sendGraphqlRequest(
             'mutation PlaceOrder($input: PlaceOrderInput!) { placeOrder(input: $input) { order { id } } }',
@@ -60,7 +60,7 @@ describe('GraphQL API', () => {
         expect(body.errors?.[0]?.extensions).toMatchObject({ code: 'UNAUTHORIZED', requestId });
     });
 
-    it('exposes the canonical live product graph and returns null for a missing ID', async () => {
+    it('표준 live 상품 graph를 노출하고 없는 ID에는 null을 반환한다', async () => {
         const requestId = 'graphql-e2e-product-schema';
         const { response, body } = await sendGraphqlRequest<{ product: null }>(
             `query Product($id: ID!) {

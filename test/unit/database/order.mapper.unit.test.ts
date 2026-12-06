@@ -5,7 +5,7 @@ import { OrderItemEntity } from '~/api/order/domain/entity/order-item.entity.js'
 import { OrderEntity } from '~/api/order/domain/entity/order.entity.js';
 import { toOrderType } from '~/api/order/presentation/order.mapper.js';
 
-describe('order GraphQL mapper', () => {
+describe('주문 GraphQL mapper', () => {
     it('entity의 bigint와 decimal 값을 GraphQL 안전 문자열로 변환한다', () => {
         const orderItem = OrderItemEntity.create({ quantity: 2, item: createLiveItem() });
         orderItem.id = 40n;
@@ -61,7 +61,7 @@ describe('order GraphQL mapper', () => {
     });
 });
 
-function createLiveItem(): ItemEntity {
+const createLiveItem = (): ItemEntity => {
     return {
         id: 20n,
         name: '검정 / L',
@@ -86,4 +86,4 @@ function createLiveItem(): ItemEntity {
             ],
         },
     } as unknown as ItemEntity;
-}
+};

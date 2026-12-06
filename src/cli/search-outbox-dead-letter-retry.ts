@@ -6,7 +6,7 @@ import {
 } from '~/api/search/application/search-outbox-recovery.service.js';
 import { SearchMaintenanceAppModule } from '~/search-maintenance-app.module.js';
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
     const options = parseArguments(process.argv.slice(2));
     const app = await NestFactory.createApplicationContext(SearchMaintenanceAppModule, { logger: ['error', 'warn'] });
     try {
@@ -15,9 +15,9 @@ async function main(): Promise<void> {
     } finally {
         await app.close();
     }
-}
+};
 
-function parseArguments(values: readonly string[]): SearchOutboxDeadLetterRetryOptions {
+const parseArguments = (values: readonly string[]): SearchOutboxDeadLetterRetryOptions => {
     const ids: bigint[] = [];
     let productId: bigint | undefined;
     let limit: number | undefined;
@@ -43,24 +43,24 @@ function parseArguments(values: readonly string[]): SearchOutboxDeadLetterRetryO
     if (productId !== undefined && limit === undefined) throw usageError();
     if (ids.length > 0 && limit !== undefined) throw usageError();
     return ids.length > 0 ? { ids, reason } : { productId: productId!, limit: limit!, reason };
-}
+};
 
-function parseId(value: string): bigint {
+const parseId = (value: string): bigint => {
     if (!/^\d+$/.test(value) || BigInt(value) < 1n) throw usageError();
     return BigInt(value);
-}
+};
 
-function parseLimit(value: string): number {
+const parseLimit = (value: string): number => {
     const limit = Number(value);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw usageError();
     return limit;
-}
+};
 
-function usageError(): Error {
+const usageError = (): Error => {
     return new Error(
         'Usage: search-outbox-dead-letter-retry (--id <positive-id> [--id <positive-id> ...] | --product-id <positive-id> --limit <1..100>) --reason <reason>'
     );
-}
+};
 
 void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Unknown search outbox dead-letter retry error';

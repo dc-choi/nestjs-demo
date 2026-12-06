@@ -28,7 +28,7 @@ import type { EnvConfig } from '~/global/config/env/env.config.js';
 const NOW = new Date('2026-09-04T00:00:00.000Z');
 const ADMIN = { memberId: 1n, role: 'ADMIN' as const };
 
-describe('payment lifecycle', () => {
+describe('결제 lifecycle', () => {
     it('매입을 한 번만 기록하고 재고 예약 소비와 주문 확정 이력을 같은 작업에서 만든다', async () => {
         const { attempt, reservation } = createAttempt();
         const persistence = createPaymentService(attempt);
@@ -81,7 +81,12 @@ describe('payment lifecycle', () => {
             'Payment webhook lifecycle requires the caller transaction'
         );
         await expect(
-            persistence.service.applyWebhookOutcome(attempt, command, 'webhook:without-transaction', NOW)
+            persistence.service.applyWebhookOutcome({
+                attempt: attempt,
+                command: command,
+                idempotencyKey: 'webhook:without-transaction',
+                now: NOW,
+            })
         ).rejects.toThrow('Payment webhook lifecycle requires the caller transaction');
 
         expect(persistence.findAttempt).not.toHaveBeenCalled();
@@ -106,12 +111,12 @@ describe('payment lifecycle', () => {
         for (const amount of ['0', '1']) {
             await expect(
                 RequestContext.create(persistence.requestContextSource, () =>
-                    persistence.service.applyWebhookOutcome(
-                        attempt,
-                        { ...command, amount },
-                        'webhook:capture-amount',
-                        NOW
-                    )
+                    persistence.service.applyWebhookOutcome({
+                        attempt: attempt,
+                        command: { ...command, amount },
+                        idempotencyKey: 'webhook:capture-amount',
+                        now: NOW,
+                    })
                 )
             ).rejects.toBeInstanceOf(BadRequestException);
         }
@@ -122,12 +127,12 @@ describe('payment lifecycle', () => {
         expect(persistence.persist).not.toHaveBeenCalled();
 
         const result = await RequestContext.create(persistence.requestContextSource, () =>
-            persistence.service.applyWebhookOutcome(
-                attempt,
-                { ...command, amount: '100.000' },
-                'webhook:capture-amount',
-                NOW
-            )
+            persistence.service.applyWebhookOutcome({
+                attempt: attempt,
+                command: { ...command, amount: '100.000' },
+                idempotencyKey: 'webhook:capture-amount',
+                now: NOW,
+            })
         );
         expect(result.transaction?.amount).toBe('100');
         expect(attempt.status).toBe(PaymentAttemptStatus.CAPTURED);
@@ -137,9 +142,9 @@ describe('payment lifecycle', () => {
         const { attempt } = createAttempt();
         const persistence = createPaymentService(attempt);
         const result = await RequestContext.create(persistence.requestContextSource, () =>
-            persistence.service.applyWebhookOutcome(
-                attempt,
-                {
+            persistence.service.applyWebhookOutcome({
+                attempt: attempt,
+                command: {
                     provider: 'demo-pay',
                     providerEventId: 'capture-without-amount',
                     providerPaymentId: attempt.providerPaymentId,
@@ -148,9 +153,9 @@ describe('payment lifecycle', () => {
                     providerTransactionId: 'tx-capture-without-amount',
                     amount,
                 },
-                'webhook:capture-without-amount',
-                NOW
-            )
+                idempotencyKey: 'webhook:capture-without-amount',
+                now: NOW,
+            })
         );
         expect(result.transaction?.amount).toBe('100');
     });
@@ -450,14 +455,14 @@ describe('payment lifecycle', () => {
     });
 });
 
-function createPaymentService(
+const createPaymentService = (
     attempt: PaymentAttemptEntity,
     overrides: {
         readonly findWebhook?: () => Promise<PaymentWebhookEventEntity | null>;
         readonly persist?: (entity: object) => void;
         readonly callerTransaction?: boolean;
     } = {}
-) {
+) => {
     const persist = vi.fn(overrides.persist ?? (() => undefined));
     const entityManager = Object.assign(Object.create(EntityManager.prototype), { persist }) as EntityManager;
     entityManager.isInTransaction = vi.fn(() => overrides.callerTransaction ?? true);
@@ -497,9 +502,9 @@ function createPaymentService(
     );
 
     return { service, webhook, persist, findAttempt, findTransaction, consumeForPayment, requestContextSource };
-}
+};
 
-function createAttempt(): { attempt: PaymentAttemptEntity; reservation: InventoryReservationEntity } {
+const createAttempt = (): { attempt: PaymentAttemptEntity; reservation: InventoryReservationEntity } => {
     const item = {
         id: 10n,
         name: '품목',
@@ -533,4 +538,4 @@ function createAttempt(): { attempt: PaymentAttemptEntity; reservation: Inventor
     });
     attempt.id = 42n;
     return { attempt, reservation };
-}
+};

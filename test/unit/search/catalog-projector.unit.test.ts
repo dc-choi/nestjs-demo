@@ -3,8 +3,8 @@ import { CatalogProjectionError } from '~/api/search/domain/catalog-projection.e
 import { projectCatalogProduct } from '~/api/search/domain/catalog-projector.js';
 import { CatalogProductProjectionSource } from '~/api/search/domain/product-search.document.js';
 
-describe('Catalog projector', () => {
-    it('projects only live sellable items and deterministic catalog relations', () => {
+describe('카탈로그 projector', () => {
+    it('판매 가능한 live Item과 결정적인 카탈로그 관계만 projection한다', () => {
         const source = createSource();
         source.items.push({ ...source.items[0], id: 12n, saleStatus: 'DENY', totalPrice: '1.000' });
         source.categories.push({
@@ -65,7 +65,7 @@ describe('Catalog projector', () => {
         });
     });
 
-    it('drops each hidden ancestor and keeps visible ancestors above a hidden middle category', () => {
+    it('숨겨진 조상은 모두 제외하고 숨겨진 중간 카테고리 위의 보이는 조상은 유지한다', () => {
         const source = createSource();
         source.categories.push(
             {
@@ -100,13 +100,13 @@ describe('Catalog projector', () => {
         });
     });
 
-    it('returns null for a product without a live sellable item', () => {
+    it('판매 가능한 live Item이 없는 상품은 null을 반환한다', () => {
         const source = createSource();
         source.items[0].deletedAt = new Date();
         expect(projectCatalogProduct(source)).toBeNull();
     });
 
-    it('rejects more than 100 searchable items instead of truncating', () => {
+    it('검색 가능한 Item이 100개를 넘으면 자르지 않고 거부한다', () => {
         const source = createSource();
         source.items = Array.from({ length: 101 }, (_, index) => ({
             ...source.items[0],
@@ -116,18 +116,18 @@ describe('Catalog projector', () => {
         expect(() => projectCatalogProduct(source)).toThrow(CatalogProjectionError);
     });
 
-    it('rejects option codes that cannot form an unambiguous token', () => {
+    it('모호하지 않은 token을 만들 수 없는 option code를 거부한다', () => {
         const source = createSource();
         source.items[0].options[0].optionCode = 'Color';
         expect(() => projectCatalogProduct(source)).toThrow('invalid option code');
     });
 });
 
-function visible(slug: string) {
+const visible = (slug: string) => {
     return { slug, isActive: true, deletedAt: null };
-}
+};
 
-function createSource(): CatalogProductProjectionSource {
+const createSource = (): CatalogProductProjectionSource => {
     return {
         id: 1n,
         revision: 7,
@@ -158,4 +158,4 @@ function createSource(): CatalogProductProjectionSource {
         tags: [],
         media: [],
     };
-}
+};

@@ -43,7 +43,7 @@ class LoginConsumerModule {}
 class PasswordConsumersModule {}
 
 describe('PasswordModule', () => {
-    it('creates one shared password service and KDF admission for signup and login consumers', async () => {
+    it('회원가입과 로그인 소비자가 비밀번호 서비스와 KDF admission 하나를 공유하도록 만든다', async () => {
         const context = await NestFactory.createApplicationContext(PasswordConsumersModule, { logger: false });
         try {
             const signupPasswordService = context.get(SignupPasswordConsumer).passwordService;

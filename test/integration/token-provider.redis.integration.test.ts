@@ -9,7 +9,7 @@ import { MemberRole } from '~/api/member/domain/entity/member-role.js';
 const enabled = process.env.REDIS_INTEGRATION === '1';
 const describeRedis = enabled ? describe : describe.skip;
 
-describeRedis('TokenProvider Redis integration', () => {
+describeRedis('TokenProvider Redis 통합', () => {
     const memberId = BigInt(`9${Date.now()}`);
     const currentKey = `token:${memberId}`;
     const jwtService = { sign: () => 'access-token' } as unknown as JwtService;
@@ -38,7 +38,7 @@ describeRedis('TokenProvider Redis integration', () => {
         await redis.quit();
     });
 
-    it('stores only hashes, atomically rotates once, and revokes the family on recognized replay', async () => {
+    it('해시만 저장하고, 원자적으로 한 번만 rotate하며, 인식된 재사용에는 family를 폐기한다', async () => {
         const activeRedis = getRedis();
         const issued = await provider.generateToken(memberId, MemberRole.CUSTOMER);
         remember(issued.refreshToken);
@@ -62,7 +62,7 @@ describeRedis('TokenProvider Redis integration', () => {
         expect(await activeRedis.get(currentKey)).toBeNull();
     });
 
-    it('rejects an unknown RT without revoking the current session', async () => {
+    it('알 수 없는 RT는 현재 세션을 폐기하지 않고 거부한다', async () => {
         const activeRedis = getRedis();
         const issued = await provider.generateToken(memberId, MemberRole.CUSTOMER);
         remember(issued.refreshToken);
@@ -76,7 +76,7 @@ describeRedis('TokenProvider Redis integration', () => {
         expect(await activeRedis.get(currentKey)).toBe(current);
     });
 
-    it('safely migrates a legacy raw Redis RT when it is first used', async () => {
+    it('레거시 raw Redis RT는 처음 사용할 때 안전하게 migrate한다', async () => {
         const activeRedis = getRedis();
         const legacyToken = randomUUIDv7();
         remember(legacyToken);
@@ -91,23 +91,23 @@ describeRedis('TokenProvider Redis integration', () => {
         expect(await activeRedis.get(`token:used:${hash(legacyToken)}`)).toBe(family);
     });
 
-    function remember(token: string): void {
+    const remember = (token: string): void => {
         knownTokenHashes.add(hash(token));
-    }
+    };
 
-    function rememberFamily(current: string | null): string {
+    const rememberFamily = (current: string | null): string => {
         const family = current?.split(':')[1];
         if (!family) throw new Error('Expected a stored refresh token family');
         knownFamilies.add(family);
         return family;
-    }
+    };
 
-    function getRedis(): Redis {
+    const getRedis = (): Redis => {
         if (!redis) throw new Error('Redis integration client is unavailable');
         return redis;
-    }
+    };
 });
 
-function hash(token: string): string {
+const hash = (token: string): string => {
     return createHash('sha256').update(token).digest('base64url');
-}
+};

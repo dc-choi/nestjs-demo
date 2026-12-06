@@ -120,7 +120,7 @@ describe('ProductService', () => {
     });
 });
 
-function createProduct(): ProductEntity {
+const createProduct = (): ProductEntity => {
     const product = Object.assign(new ProductEntity(), {
         id: 9007199254740993n,
         slug: 'basic-tshirt',
@@ -131,13 +131,23 @@ function createProduct(): ProductEntity {
         updatedAt: new Date('2026-08-13T00:00:00.000Z'),
     });
 
-    const size = createOption(9007199254741000n, 'size', '크기', 1, [
-        createOptionValue(9007199254741003n, 'large', 'L', 0),
-    ]);
-    const color = createOption(9007199254740997n, 'color', '색상', 0, [
-        createOptionValue(9007199254740999n, 'white', '흰색', 1),
-        createOptionValue(9007199254740998n, 'black', '검정', 0),
-    ]);
+    const size = createOption({
+        id: 9007199254741000n,
+        code: 'size',
+        name: '크기',
+        sequence: 1,
+        values: [createOptionValue({ id: 9007199254741003n, code: 'large', name: 'L', sequence: 0 })],
+    });
+    const color = createOption({
+        id: 9007199254740997n,
+        code: 'color',
+        name: '색상',
+        sequence: 0,
+        values: [
+            createOptionValue({ id: 9007199254740999n, code: 'white', name: '흰색', sequence: 1 }),
+            createOptionValue({ id: 9007199254740998n, code: 'black', name: '검정', sequence: 0 }),
+        ],
+    });
     const firstItem = createItem(9007199254740995n, 0, '12000.500');
     firstItem.optionValues = new Collection(firstItem, [
         createSelection(firstItem, size, size.values.getItems()[0]),
@@ -148,15 +158,15 @@ function createProduct(): ProductEntity {
     product.items = new Collection(product, [secondItem, firstItem]);
     product.options = new Collection(product, [size, color]);
     product.categories = new Collection(product, [
-        createCategory(product, 9007199254741002n, '의류', 'clothing', 1),
-        createCategory(product, 9007199254741001n, '상의', 'tops', 0),
+        createCategory({ product, id: 9007199254741002n, name: '의류', slug: 'clothing', sequence: 1 }),
+        createCategory({ product, id: 9007199254741001n, name: '상의', slug: 'tops', sequence: 0 }),
     ]);
     product.tags = new Collection(product, [createTag(product, '상의', 1), createTag(product, '티셔츠', 0)]);
 
     return product;
-}
+};
 
-function createItem(id: bigint, sequence: number, totalPrice: string): ItemEntity {
+const createItem = (id: bigint, sequence: number, totalPrice: string): ItemEntity => {
     return Object.assign(new ItemEntity(), {
         id,
         sku: `sku-${id}`,
@@ -165,43 +175,54 @@ function createItem(id: bigint, sequence: number, totalPrice: string): ItemEntit
         isTaxFree: false,
         sequence,
     });
+};
+
+interface CreateOptionInput {
+    readonly id: bigint;
+    readonly code: string;
+    readonly name: string;
+    readonly sequence: number;
+    readonly values: readonly ProductOptionValueEntity[];
 }
 
-function createOption(
-    id: bigint,
-    code: string,
-    name: string,
-    sequence: number,
-    values: ProductOptionValueEntity[]
-): ProductOptionEntity {
+const createOption = ({ id, code, name, sequence, values }: CreateOptionInput): ProductOptionEntity => {
     const option = Object.assign(new ProductOptionEntity(), { id, code, name, sequence, isRequired: true });
-    option.values = new Collection(option, values);
+    option.values = new Collection(option, [...values]);
     return option;
+};
+
+interface CreateOptionValueInput {
+    readonly id: bigint;
+    readonly code: string;
+    readonly name: string;
+    readonly sequence: number;
 }
 
-function createOptionValue(id: bigint, code: string, name: string, sequence: number): ProductOptionValueEntity {
+const createOptionValue = ({ id, code, name, sequence }: CreateOptionValueInput): ProductOptionValueEntity => {
     return Object.assign(new ProductOptionValueEntity(), { id, code, name, sequence });
-}
+};
 
-function createSelection(
+const createSelection = (
     item: ItemEntity,
     option: ProductOptionEntity,
     value: ProductOptionValueEntity
-): ItemOptionValueEntity {
+): ItemOptionValueEntity => {
     return Object.assign(new ItemOptionValueEntity(), { item, option, value });
+};
+
+interface CreateCategoryInput {
+    readonly product: ProductEntity;
+    readonly id: bigint;
+    readonly name: string;
+    readonly slug: string;
+    readonly sequence: number;
 }
 
-function createCategory(
-    product: ProductEntity,
-    id: bigint,
-    name: string,
-    slug: string,
-    sequence: number
-): ProductCategoryEntity {
+const createCategory = ({ product, id, name, slug, sequence }: CreateCategoryInput): ProductCategoryEntity => {
     const category = Object.assign(new CategoryEntity(), { id, name, slug });
     return Object.assign(new ProductCategoryEntity(), { product, category, sequence });
-}
+};
 
-function createTag(product: ProductEntity, value: string, sequence: number): ProductTagEntity {
+const createTag = (product: ProductEntity, value: string, sequence: number): ProductTagEntity => {
     return Object.assign(new ProductTagEntity(), { product, value, sequence });
-}
+};

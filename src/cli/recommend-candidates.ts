@@ -3,7 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { RecommendationCandidateService } from '~/api/recommendation/application/recommendation-candidate.service.js';
 import { SearchMaintenanceAppModule } from '~/search-maintenance-app.module.js';
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
     const args = parseArguments(process.argv.slice(2));
     const app = await NestFactory.createApplicationContext(SearchMaintenanceAppModule, { logger: ['error', 'warn'] });
     try {
@@ -12,9 +12,9 @@ async function main(): Promise<void> {
     } finally {
         await app.close();
     }
-}
+};
 
-function parseArguments(values: string[]): { user: string; version?: string } {
+const parseArguments = (values: readonly string[]): { user: string; version?: string } => {
     const options = new Map<string, string>();
     for (let index = 0; index < values.length; index += 2) {
         const key = values[index];
@@ -25,11 +25,11 @@ function parseArguments(values: string[]): { user: string; version?: string } {
     const user = options.get('--user');
     if (!user) throw usageError();
     return { user, version: options.get('--version') };
-}
+};
 
-function usageError(): Error {
+const usageError = (): Error => {
     return new Error('Usage: recommend-candidates --user <id> [--version <profile version>]');
-}
+};
 
 void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Unknown recommendation candidate error';

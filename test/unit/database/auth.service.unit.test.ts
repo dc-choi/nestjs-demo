@@ -14,30 +14,30 @@ import { MemberEntity } from '~/api/member/domain/entity/member.entity.js';
 
 const command = { email: 'member@example.com', password: 'password', clientIp: '198.51.100.20' };
 
-function createService({
+const createService = ({
     repository = {} as EntityRepository<MemberEntity>,
     passwordService = {} as PasswordService,
     memberService = {} as MemberService,
     tokenProvider = {} as TokenProvider,
     loginRateLimiter = { assertAllowed: vi.fn().mockResolvedValue(undefined) } as unknown as LoginRateLimiter,
 }: {
-    repository?: EntityRepository<MemberEntity>;
-    passwordService?: PasswordService;
-    memberService?: MemberService;
-    tokenProvider?: TokenProvider;
-    loginRateLimiter?: LoginRateLimiter;
-}) {
+    readonly repository?: EntityRepository<MemberEntity>;
+    readonly passwordService?: PasswordService;
+    readonly memberService?: MemberService;
+    readonly tokenProvider?: TokenProvider;
+    readonly loginRateLimiter?: LoginRateLimiter;
+}) => {
     return new AuthService(repository, passwordService, memberService, tokenProvider, loginRateLimiter);
-}
+};
 
-function issuingTokenProvider(): TokenProvider {
+const issuingTokenProvider = (): TokenProvider => {
     return {
         generateToken: vi.fn<() => Promise<{ accessToken: string; refreshToken: string }>>().mockResolvedValue({
             accessToken: 'access-token',
             refreshToken: 'refresh-token',
         }),
     } as unknown as TokenProvider;
-}
+};
 
 describe('AuthService', () => {
     it('계정 조회와 비밀번호 KDF 전에 요청 제한을 먼저 검사한다', async () => {

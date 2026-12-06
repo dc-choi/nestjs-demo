@@ -102,9 +102,9 @@ export interface CatalogMediaProjectionSource {
 }
 
 /** The index serves `desired` only when both the external version and the full source match it. */
-export function isIndexedDocumentCurrent(
+export const isIndexedDocumentCurrent = (
     indexed: { readonly version: number; readonly source: ProductSearchDocument },
     desired: ProductSearchDocument
-): boolean {
+): boolean => {
     return indexed.version === desired.productRevision && JSON.stringify(indexed.source) === JSON.stringify(desired);
-}
+};

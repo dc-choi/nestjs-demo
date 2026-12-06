@@ -166,7 +166,10 @@ export class CatalogProjectionReader {
         );
     }
 
-    private async hydrate(em: EntityManager, productRows: ProductRow[]): Promise<CatalogProductProjectionSource[]> {
+    private async hydrate(
+        em: EntityManager,
+        productRows: readonly ProductRow[]
+    ): Promise<CatalogProductProjectionSource[]> {
         if (productRows.length === 0) return [];
 
         const sources = productRows.map(toProductSource);
@@ -188,7 +191,7 @@ export class CatalogProjectionReader {
     }
 }
 
-function toProductSource(row: ProductRow): CatalogProductProjectionSource {
+const toProductSource = (row: ProductRow): CatalogProductProjectionSource => {
     return {
         id: toBigInt(row.product_id, 'product_id'),
         revision: toSafeNumber(row.product_revision, 'product_revision'),
@@ -204,9 +207,9 @@ function toProductSource(row: ProductRow): CatalogProductProjectionSource {
         tags: [],
         media: [],
     };
-}
+};
 
-function hydrateItems(byId: Map<string, CatalogProductProjectionSource>, rows: ItemRow[]): void {
+const hydrateItems = (byId: Map<string, CatalogProductProjectionSource>, rows: readonly ItemRow[]): void => {
     const itemMaps = new Map<string, Map<string, CatalogItemProjectionSource>>();
     for (const row of rows) {
         const productId = toStringValue(row.product_id, 'product_id');
@@ -243,9 +246,9 @@ function hydrateItems(byId: Map<string, CatalogProductProjectionSource>, rows: I
             });
         }
     }
-}
+};
 
-function hydrateCategories(byId: Map<string, CatalogProductProjectionSource>, rows: CategoryRow[]): void {
+const hydrateCategories = (byId: Map<string, CatalogProductProjectionSource>, rows: readonly CategoryRow[]): void => {
     const categories = new Map<string, CatalogCategoryProjectionSource>();
     for (const row of rows) {
         const productId = toStringValue(row.product_id, 'product_id');
@@ -278,18 +281,18 @@ function hydrateCategories(byId: Map<string, CatalogProductProjectionSource>, ro
             deletedAt: toNullableDate(row.ancestor_deleted_at, 'ancestor_deleted_at'),
         });
     }
-}
+};
 
-function hydrateTags(byId: Map<string, CatalogProductProjectionSource>, rows: TagRow[]): void {
+const hydrateTags = (byId: Map<string, CatalogProductProjectionSource>, rows: readonly TagRow[]): void => {
     for (const row of rows) {
         requireProduct(byId, toStringValue(row.product_id, 'product_id')).tags.push({
             value: toStringValue(row.value, 'tag value'),
             sequence: toSafeNumber(row.sequence, 'tag sequence'),
         });
     }
-}
+};
 
-function hydrateMedia(byId: Map<string, CatalogProductProjectionSource>, rows: MediaRow[]): void {
+const hydrateMedia = (byId: Map<string, CatalogProductProjectionSource>, rows: readonly MediaRow[]): void => {
     for (const row of rows) {
         const media: CatalogMediaProjectionSource = {
             id: toBigInt(row.media_id, 'media_id'),
@@ -300,63 +303,63 @@ function hydrateMedia(byId: Map<string, CatalogProductProjectionSource>, rows: M
         };
         requireProduct(byId, toStringValue(row.product_id, 'product_id')).media.push(media);
     }
-}
+};
 
-function requireProduct(
+const requireProduct = (
     byId: Map<string, CatalogProductProjectionSource>,
     productId: string
-): CatalogProductProjectionSource {
+): CatalogProductProjectionSource => {
     const product = byId.get(productId);
     if (!product) throw new Error(`Projection row references unknown product ${productId}`);
     return product;
-}
+};
 
-function validateBatchSize(limit: number): void {
+const validateBatchSize = (limit: number): void => {
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
         throw new Error('Catalog projection batch size must be between 1 and 500');
     }
-}
+};
 
-function toStringValue(value: unknown, field: string): string {
+const toStringValue = (value: unknown, field: string): string => {
     if (typeof value === 'string') return value;
     if (typeof value === 'number' || typeof value === 'bigint') return String(value);
     throw new Error(`Invalid ${field} from MySQL`);
-}
+};
 
-function toNullableString(value: unknown): string | null {
+const toNullableString = (value: unknown): string | null => {
     if (value === null || value === undefined) return null;
     return toStringValue(value, 'nullable string');
-}
+};
 
-function toBigInt(value: unknown, field: string): bigint {
+const toBigInt = (value: unknown, field: string): bigint => {
     const stringValue = toStringValue(value, field);
     if (!/^-?\d+$/.test(stringValue)) throw new Error(`Invalid ${field} from MySQL`);
     return BigInt(stringValue);
-}
+};
 
-function toSafeNumber(value: unknown, field: string): number {
+const toSafeNumber = (value: unknown, field: string): number => {
     const numberValue = typeof value === 'number' ? value : Number(value);
     if (!Number.isSafeInteger(numberValue)) throw new Error(`Invalid ${field} from MySQL`);
     return numberValue;
-}
+};
 
-function toBoolean(value: unknown, field: string): boolean {
+const toBoolean = (value: unknown, field: string): boolean => {
     if (value === true || value === 1 || value === '1') return true;
     if (value === false || value === 0 || value === '0') return false;
     throw new Error(`Invalid ${field} from MySQL`);
-}
+};
 
-function toDate(value: unknown, field: string): Date {
+const toDate = (value: unknown, field: string): Date => {
     const date = value instanceof Date ? value : new Date(toStringValue(value, field));
     if (Number.isNaN(date.getTime())) throw new Error(`Invalid ${field} from MySQL`);
     return date;
-}
+};
 
-function toNullableDate(value: unknown, field: string): Date | null {
+const toNullableDate = (value: unknown, field: string): Date | null => {
     return value === null || value === undefined ? null : toDate(value, field);
-}
+};
 
-function itemSql(placeholders: string): string {
+const itemSql = (placeholders: string): string => {
     return `SELECT CAST(i.product_id AS CHAR) AS product_id,
                    CAST(i.id AS CHAR) AS item_id,
                    i.sku,
@@ -377,9 +380,9 @@ function itemSql(placeholders: string): string {
                     AND pov.product_option_id = iov.product_option_id
              WHERE i.product_id IN (${placeholders})
              ORDER BY i.product_id, i.sequence, i.id, po.sequence, po.id`;
-}
+};
 
-function categorySql(placeholders: string): string {
+const categorySql = (placeholders: string): string => {
     return `WITH RECURSIVE category_tree AS (
                 SELECT pc.product_id,
                        c.id AS root_category_id,
@@ -429,16 +432,16 @@ function categorySql(placeholders: string): string {
                    depth
               FROM category_tree
              ORDER BY product_id, root_sequence, root_category_id, depth`;
-}
+};
 
-function tagSql(placeholders: string): string {
+const tagSql = (placeholders: string): string => {
     return `SELECT CAST(product_id AS CHAR) AS product_id, value, sequence
               FROM product_tags
              WHERE product_id IN (${placeholders})
              ORDER BY product_id, sequence, value`;
-}
+};
 
-function mediaSql(placeholders: string): string {
+const mediaSql = (placeholders: string): string => {
     return `SELECT CAST(pm.product_id AS CHAR) AS product_id,
                    CAST(pm.id AS CHAR) AS media_id,
                    pm.role,
@@ -449,4 +452,4 @@ function mediaSql(placeholders: string): string {
               JOIN media_assets ma ON ma.id = pm.media_asset_id
              WHERE pm.product_id IN (${placeholders})
              ORDER BY pm.product_id, pm.sequence, pm.id`;
-}
+};

@@ -5,6 +5,13 @@ import { PaymentAttemptEntity } from '~/api/payment/domain/entity/payment-attemp
 import { PaymentTransactionStatus } from '~/api/payment/domain/entity/payment-transaction-status.js';
 import { PaymentTransactionType } from '~/api/payment/domain/entity/payment-transaction-type.js';
 
+interface CreatePaymentTransactionParams {
+    readonly paymentAttempt: Rel<PaymentAttemptEntity>;
+    readonly type: PaymentTransactionType;
+    readonly amount: string;
+    readonly idempotencyKey: string;
+}
+
 /**
  * 승인, 매입, 환불, 승인 취소 같은 provider 작업을 각각 별도 행으로 누적한다.
  * attempt 내부의 멱등성 키와 provider 거래 ID가 동일 작업의 중복 반영을 막는다.
@@ -42,7 +49,7 @@ export class PaymentTransactionEntity {
         if (providerTransactionId.trim().length === 0 || providerTransactionId.length > 255) {
             throw new RangeError('결제 제공자 거래 ID가 올바르지 않습니다.');
         }
-        const transaction = PaymentTransactionEntity.create(paymentAttempt, type, amount, idempotencyKey);
+        const transaction = PaymentTransactionEntity.create({ paymentAttempt, type, amount, idempotencyKey });
 
         transaction.status = PaymentTransactionStatus.SUCCEEDED;
         transaction.providerTransactionId = providerTransactionId;
@@ -70,7 +77,7 @@ export class PaymentTransactionEntity {
         if (errorCode.trim().length === 0 || errorCode.length > 128) {
             throw new RangeError('결제 실패 코드가 올바르지 않습니다.');
         }
-        const transaction = PaymentTransactionEntity.create(paymentAttempt, type, amount, idempotencyKey);
+        const transaction = PaymentTransactionEntity.create({ paymentAttempt, type, amount, idempotencyKey });
         transaction.status = PaymentTransactionStatus.FAILED;
         transaction.errorCode = errorCode;
         transaction.errorMessage = errorMessage;
@@ -78,12 +85,12 @@ export class PaymentTransactionEntity {
         return transaction;
     }
 
-    private static create(
-        paymentAttempt: Rel<PaymentAttemptEntity>,
-        type: PaymentTransactionType,
-        amount: string,
-        idempotencyKey: string
-    ): PaymentTransactionEntity {
+    private static create({
+        paymentAttempt,
+        type,
+        amount,
+        idempotencyKey,
+    }: CreatePaymentTransactionParams): PaymentTransactionEntity {
         if (idempotencyKey.trim().length === 0 || idempotencyKey.length > 128) {
             throw new RangeError('결제 거래 멱등성 키는 1자 이상 128자 이하여야 합니다.');
         }

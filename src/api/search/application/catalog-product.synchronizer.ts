@@ -8,6 +8,13 @@ import { CatalogWriteConflictError } from './catalog-write-conflict.error.js';
 import { projectCatalogProduct } from '~/api/search/domain/catalog-projector.js';
 import { MAX_PRODUCT_REVISION } from '~/api/search/domain/product-search.document.js';
 
+interface AssertAlreadyConvergedParams {
+    readonly productId: string;
+    readonly desiredRevision: number;
+    readonly desired: ReturnType<typeof projectCatalogProduct>;
+    readonly target: CatalogWriteTarget;
+}
+
 @Injectable()
 export class CatalogProductSynchronizer {
     constructor(
@@ -46,16 +53,21 @@ export class CatalogProductSynchronizer {
             else await this.indexManager.deleteExternal(productId.toString(), currentRevision, target);
         } catch (error) {
             if (!(error instanceof CatalogWriteConflictError)) throw error;
-            await this.assertAlreadyConverged(productId.toString(), currentRevision, desired, target);
+            await this.assertAlreadyConverged({
+                productId: productId.toString(),
+                desiredRevision: currentRevision,
+                desired,
+                target,
+            });
         }
     }
 
-    private async assertAlreadyConverged(
-        productId: string,
-        desiredRevision: number,
-        desired: ReturnType<typeof projectCatalogProduct>,
-        target: CatalogWriteTarget
-    ): Promise<void> {
+    private async assertAlreadyConverged({
+        productId,
+        desiredRevision,
+        desired,
+        target,
+    }: AssertAlreadyConvergedParams): Promise<void> {
         const indexed = await this.indexManager.getDocument(target.indexName, productId);
         if (!desired && !indexed) return;
         if (
@@ -70,8 +82,8 @@ export class CatalogProductSynchronizer {
     }
 }
 
-function validateRevision(revision: number): void {
+const validateRevision = (revision: number): void => {
     if (!Number.isInteger(revision) || revision < 1 || revision > MAX_PRODUCT_REVISION) {
         throw new Error(`Invalid search projection revision: ${revision}`);
     }
-}
+};

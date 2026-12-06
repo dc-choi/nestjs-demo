@@ -23,7 +23,7 @@ import { databaseEntities } from '~/infra/database/entities.js';
 
 const describeMySql = process.env.MYSQL_INTEGRATION === '1' ? describe : describe.skip;
 
-describeMySql('Catalog command MySQL integration', () => {
+describeMySql('카탈로그 command MySQL 통합', () => {
     let orm: CoreMikroORM<MySqlDriver> | undefined;
 
     beforeAll(async () => {
@@ -60,7 +60,7 @@ describeMySql('Catalog command MySQL integration', () => {
     });
 });
 
-async function verifyCatalogRoundTrip(em: EntityManager): Promise<bigint> {
+const verifyCatalogRoundTrip = async (em: EntityManager): Promise<bigint> => {
     const suffix = randomUUID().replaceAll('-', '').slice(0, 12);
     const blackSku = `INTEGRATION-BLACK-RED-${suffix}`;
     const whiteSku = `INTEGRATION-WHITE-BROWN-${suffix}`;
@@ -193,7 +193,7 @@ async function verifyCatalogRoundTrip(em: EntityManager): Promise<bigint> {
             tags: [{ value: 'keyboard' }, { value: 'wireless' }],
         },
     });
-    snapshot.payload.items.forEach((item) => expect(item).not.toHaveProperty('stock'));
+    for (const item of snapshot.payload.items) expect(item).not.toHaveProperty('stock');
 
     const optionsWithCrossedStagingIds = current!.options.map((option, index, options) => {
         const code = `staging-${options[1 - index].id}`;
@@ -251,4 +251,4 @@ async function verifyCatalogRoundTrip(em: EntityManager): Promise<bigint> {
         ],
     });
     return created.productId;
-}
+};

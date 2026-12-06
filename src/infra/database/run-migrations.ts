@@ -5,7 +5,7 @@ import { createMigrationMikroOrmOptions } from './migration.config.js';
 
 import 'dotenv/config';
 
-async function runMigrations(): Promise<void> {
+const runMigrations = async (): Promise<void> => {
     const orm = await MikroORM.init<MySqlDriver>(createMigrationMikroOrmOptions(readMikroOrmEnvironment(process.env)));
 
     try {
@@ -14,7 +14,7 @@ async function runMigrations(): Promise<void> {
     } finally {
         await orm.close(true);
     }
-}
+};
 
 runMigrations().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);

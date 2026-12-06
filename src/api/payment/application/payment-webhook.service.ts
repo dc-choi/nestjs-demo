@@ -6,6 +6,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { createHash } from 'node:crypto';
 import { PaymentWebhookPrerequisitePending } from '~/api/payment/application/payment-webhook-prerequisite-pending.error.js';
 import type {
+    FailPaymentWebhookCommand,
     ProcessPaymentWebhookCommand,
     ReceivePaymentWebhookCommand,
     VerifiedPaymentWebhookCommand,
@@ -85,9 +86,11 @@ export class PaymentWebhookService {
         const recovery = await this.recoverStoredWebhook(command.provider, command.providerEventId, now);
         if (recovery.disposition === 'FAILED') {
             await this.failWebhook(
-                command.provider,
-                command.providerEventId,
-                recovery.errorMessage ?? 'Webhook 복구를 완료할 수 없습니다.',
+                {
+                    provider: command.provider,
+                    providerEventId: command.providerEventId,
+                    errorMessage: recovery.errorMessage ?? 'Webhook 복구를 완료할 수 없습니다.',
+                },
                 now
             );
         }
@@ -195,13 +198,13 @@ export class PaymentWebhookService {
             return { event, transaction };
         }
 
-        const result = await this.paymentService.applyWebhookOutcome(attempt, command, idempotencyKey, now);
+        const result = await this.paymentService.applyWebhookOutcome({ attempt, command, idempotencyKey, now });
         event.processed(attempt, now);
         return { event, transaction: result.transaction };
     }
 
     @Transactional()
-    async failWebhook(provider: string, providerEventId: string, errorMessage: string, now = new Date()) {
+    async failWebhook({ provider, providerEventId, errorMessage }: FailPaymentWebhookCommand, now = new Date()) {
         const event = await this.webhookRepository.findOne(
             { provider, providerEventId },
             { connectionType: 'write', lockMode: LockMode.PESSIMISTIC_WRITE }
@@ -323,7 +326,7 @@ export class PaymentWebhookService {
     }
 }
 
-function webhookIdempotencyKey(event: PaymentWebhookEventEntity): string {
+const webhookIdempotencyKey = (event: PaymentWebhookEventEntity): string => {
     const digest = createHash('sha256').update(`${event.provider}:${event.providerEventId}`).digest('hex');
     return `webhook:${digest}`;
-}
+};

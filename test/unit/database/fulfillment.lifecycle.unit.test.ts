@@ -25,7 +25,7 @@ import { PaymentTransactionEntity } from '~/api/payment/domain/entity/payment-tr
 const NOW = new Date('2026-09-04T00:00:00.000Z');
 const ADMIN = { memberId: 1n, role: 'ADMIN' as const };
 
-describe('fulfillment lifecycle', () => {
+describe('배송 lifecycle', () => {
     it.each([
         [FulfillmentStatus.PENDING, true],
         [FulfillmentStatus.PACKED, true],
@@ -377,7 +377,7 @@ describe('fulfillment lifecycle', () => {
     });
 });
 
-function createService(order: OrderEntity, fulfillment: FulfillmentEntity) {
+const createService = (order: OrderEntity, fulfillment: FulfillmentEntity) => {
     const persist = vi.fn();
     const populate = vi.fn(async () => undefined);
     const entityManager = Object.assign(Object.create(EntityManager.prototype), { persist, populate }) as EntityManager;
@@ -401,9 +401,9 @@ function createService(order: OrderEntity, fulfillment: FulfillmentEntity) {
     );
 
     return { service, persist, requestContextSource, findOrder, findFulfillments };
-}
+};
 
-function createConfirmedOrder(quantity: number): { order: OrderEntity; orderItem: OrderItemEntity } {
+const createConfirmedOrder = (quantity: number): { order: OrderEntity; orderItem: OrderItemEntity } => {
     const item = {
         id: 10n,
         name: '품목',
@@ -444,4 +444,4 @@ function createConfirmedOrder(quantity: number): { order: OrderEntity; orderItem
     });
     order.transition({ to: OrderStatus.CONFIRMED, actorType: 'PROVIDER', occurredAt: NOW });
     return { order, orderItem };
-}
+};

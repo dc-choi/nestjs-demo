@@ -12,7 +12,7 @@ import { compareBigInt } from '~/global/common/utils/bigint.js';
  * The caller must already hold the order row lock inside an active transaction and must have populated
  * `items.item`, `items.inventoryReservation`, `paymentAttempts` and `fulfillments`.
  */
-export async function lockOrderDependents(em: EntityManager, order: OrderEntity): Promise<void> {
+export const lockOrderDependents = async (em: EntityManager, order: OrderEntity): Promise<void> => {
     const attempts = order.paymentAttempts.getItems().toSorted(compareById);
     for (const attempt of attempts) await em.lock(attempt, LockMode.PESSIMISTIC_WRITE);
 
@@ -28,8 +28,8 @@ export async function lockOrderDependents(em: EntityManager, order: OrderEntity)
 
     const fulfillments = order.fulfillments.getItems().toSorted(compareById);
     for (const fulfillment of fulfillments) await em.lock(fulfillment, LockMode.PESSIMISTIC_WRITE);
-}
+};
 
-function compareById(left: { readonly id: bigint }, right: { readonly id: bigint }): number {
+const compareById = (left: { readonly id: bigint }, right: { readonly id: bigint }): number => {
     return compareBigInt(left.id, right.id);
-}
+};

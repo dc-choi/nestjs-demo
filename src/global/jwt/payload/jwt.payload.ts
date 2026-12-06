@@ -1,11 +1,11 @@
 import type { MemberRole } from '~/api/member/domain/entity/member-role.js';
 
 export interface JwtClaims {
-    memberId: string;
-    role: MemberRole;
+    readonly memberId: string;
+    readonly role: MemberRole;
 }
 
 export interface JwtPayload {
-    memberId: bigint;
-    role: MemberRole;
+    readonly memberId: bigint;
+    readonly role: MemberRole;
 }

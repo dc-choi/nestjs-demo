@@ -29,6 +29,20 @@ interface BulkResponse {
     items?: Array<Record<string, BulkItemResult>>;
 }
 
+interface SendBulkDeleteParams {
+    readonly productId: string;
+    readonly productRevision: number;
+    readonly versionType: 'external' | 'external_gte';
+    readonly target: CatalogWriteTarget;
+}
+
+interface SendBulkIndexParams {
+    readonly indexName: string;
+    readonly documents: readonly ProductSearchDocument[];
+    readonly requireAlias: boolean;
+    readonly versionType?: 'external' | 'external_gte';
+}
+
 interface CountResponse {
     count?: number;
 }
@@ -118,7 +132,7 @@ export class CatalogIndexManager {
     async bulkIndex(indexName: string, documents: readonly ProductSearchDocument[]): Promise<void> {
         let pending = [...documents];
         for (let attempt = 0; pending.length > 0; attempt += 1) {
-            const failures = await this.sendBulkIndex(indexName, pending, false);
+            const failures = await this.sendBulkIndex({ indexName, documents: pending, requireAlias: false });
             if (failures.length === 0) return;
             const terminal = failures.filter(({ status }) => !isRetryableStatus(status));
             if (terminal.length > 0 || attempt >= 3) throw new CatalogBulkError(failures);
@@ -130,29 +144,48 @@ export class CatalogIndexManager {
     }
 
     async writeExternal(document: ProductSearchDocument, target: CatalogWriteTarget): Promise<void> {
-        throwExternalWriteFailures(await this.sendBulkIndex(target.writeAlias, [document], true, 'external'));
+        throwExternalWriteFailures(
+            await this.sendBulkIndex({
+                indexName: target.writeAlias,
+                documents: [document],
+                requireAlias: true,
+                versionType: 'external',
+            })
+        );
     }
 
     async repairExternal(document: ProductSearchDocument, target: CatalogWriteTarget): Promise<void> {
-        const failures = await this.sendBulkIndex(target.writeAlias, [document], true, 'external_gte');
+        const failures = await this.sendBulkIndex({
+            indexName: target.writeAlias,
+            documents: [document],
+            requireAlias: true,
+            versionType: 'external_gte',
+        });
         if (failures.length > 0) throw new CatalogBulkError(failures);
     }
 
     async deleteExternal(productId: string, productRevision: number, target: CatalogWriteTarget): Promise<void> {
-        throwExternalWriteFailures(await this.sendBulkDelete(productId, productRevision, 'external', target));
+        throwExternalWriteFailures(
+            await this.sendBulkDelete({ productId, productRevision, versionType: 'external', target })
+        );
     }
 
     async repairDeleteExternal(productId: string, productRevision: number, target: CatalogWriteTarget): Promise<void> {
-        const failures = await this.sendBulkDelete(productId, productRevision, 'external_gte', target);
+        const failures = await this.sendBulkDelete({
+            productId,
+            productRevision,
+            versionType: 'external_gte',
+            target,
+        });
         if (failures.length > 0) throw new CatalogBulkError(failures);
     }
 
-    private async sendBulkDelete(
-        productId: string,
-        productRevision: number,
-        versionType: 'external' | 'external_gte',
-        target: CatalogWriteTarget
-    ): Promise<CatalogBulkFailure[]> {
+    private async sendBulkDelete({
+        productId,
+        productRevision,
+        versionType,
+        target,
+    }: SendBulkDeleteParams): Promise<CatalogBulkFailure[]> {
         const ndjson = serializeNdjson([
             {
                 delete: {
@@ -333,12 +366,12 @@ export class CatalogIndexManager {
         }
     }
 
-    private async sendBulkIndex(
-        indexName: string,
-        documents: readonly ProductSearchDocument[],
-        requireAlias: boolean,
-        versionType: 'external' | 'external_gte' = 'external'
-    ): Promise<CatalogBulkFailure[]> {
+    private async sendBulkIndex({
+        indexName,
+        documents,
+        requireAlias,
+        versionType = 'external',
+    }: SendBulkIndexParams): Promise<CatalogBulkFailure[]> {
         if (documents.length === 0) return [];
         const lines: unknown[] = [];
         for (const document of documents) {
@@ -378,11 +411,11 @@ export class CatalogIndexManager {
     }
 }
 
-function projectionWriteAlias(indexName: string): string {
+const projectionWriteAlias = (indexName: string): string => {
     return `catalog-projection-${createHash('sha256').update(indexName).digest('hex')}`;
-}
+};
 
-function parseBulkFailures(response: BulkResponse, expectedIds: readonly string[]): CatalogBulkFailure[] {
+const parseBulkFailures = (response: BulkResponse, expectedIds: readonly string[]): CatalogBulkFailure[] => {
     if (!Array.isArray(response.items) || response.items.length !== expectedIds.length) {
         throw new Error('OpenSearch Bulk response item count did not match the request');
     }
@@ -410,32 +443,32 @@ function parseBulkFailures(response: BulkResponse, expectedIds: readonly string[
         throw new Error('OpenSearch Bulk response did not confirm that every item succeeded');
     }
     return failures;
-}
+};
 
 /** A rejected version (409) or missing target (404) may already be converged; any other failure is not. */
-function throwExternalWriteFailures(failures: CatalogBulkFailure[]): void {
+const throwExternalWriteFailures = (failures: readonly CatalogBulkFailure[]): void => {
     if (failures.length === 0) return;
     const error = new CatalogBulkError(failures);
     if (failures.every(({ status }) => status === 404 || status === 409)) {
         throw new CatalogWriteConflictError({ cause: error });
     }
     throw error;
-}
+};
 
-function assertCompleteSearch(response: SearchResponse): void {
+const assertCompleteSearch = (response: SearchResponse): void => {
     if (response.timed_out === true || (response._shards?.failed ?? 0) > 0) {
         throw new Error('OpenSearch Search response was incomplete');
     }
-}
+};
 
-function serializeNdjson(lines: readonly unknown[]): string {
+const serializeNdjson = (lines: readonly unknown[]): string => {
     return `${lines.map((line) => JSON.stringify(line)).join('\n')}\n`;
-}
+};
 
-function isRetryableStatus(status: number): boolean {
+const isRetryableStatus = (status: number): boolean => {
     return status === 429 || status >= 500;
-}
+};
 
-function delay(milliseconds: number): Promise<void> {
+const delay = (milliseconds: number): Promise<void> => {
     return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
+};

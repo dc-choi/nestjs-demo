@@ -26,7 +26,7 @@ afterEach(async () => {
     app = undefined;
 });
 
-async function clientIpWith(trustProxyEnv: string | undefined): Promise<string> {
+const clientIpWith = async (trustProxyEnv: string | undefined): Promise<string> => {
     const { error, value } = envValidationSchema.extract('TRUST_PROXY').validate(trustProxyEnv, { convert: true });
     expect(error).toBeUndefined();
 
@@ -35,14 +35,14 @@ async function clientIpWith(trustProxyEnv: string | undefined): Promise<string> 
     await app.listen(0, '127.0.0.1');
     const response = await fetch(`${await app.getUrl()}/ip`, { headers: { 'x-forwarded-for': FORGED_IP } });
     return response.text();
-}
+};
 
 describe('applyTrustProxy', () => {
-    it('ignores X-Forwarded-For when TRUST_PROXY is unset so clients cannot pick their rate-limit key', async () => {
+    it('TRUST_PROXY가 없으면 클라이언트가 rate limit 키를 고르지 못하도록 X-Forwarded-For를 무시한다', async () => {
         await expect(clientIpWith(undefined)).resolves.toMatch(/127\.0\.0\.1$/);
     });
 
-    it('uses the forwarded client address when TRUST_PROXY=1 arrives as an env string', async () => {
+    it('TRUST_PROXY=1이 환경 변수 문자열로 들어오면 forwarded 클라이언트 주소를 사용한다', async () => {
         await expect(clientIpWith('1')).resolves.toBe(FORGED_IP);
     });
 });

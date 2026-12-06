@@ -27,47 +27,68 @@ import { ProductEntity } from '~/api/catalog/domain/entity/product.entity.js';
 
 const MAX_UNSIGNED_INTEGER = 4_294_967_295;
 
-export async function replaceProductCatalogGraph(
+interface CollidesWithIncomingParams {
+    readonly em: EntityManager;
+    readonly table: 'product_options' | 'product_option_values';
+    readonly incoming: readonly string[];
+    readonly keys: readonly string[];
+}
+
+interface CategoriesAndTagsParams {
+    readonly em: EntityManager;
+    readonly product: ProductEntity;
+    readonly categories: readonly { category: CategoryEntity; entity: ProductCategoryEntity }[];
+    readonly tags: readonly { value: string; entity: ProductTagEntity }[];
+}
+
+interface ApplyItemSelectionsParams {
+    readonly em: EntityManager;
+    readonly product: ProductEntity;
+    readonly resolvedItems: readonly ResolvedItem[];
+    readonly resolvedOptions: readonly ResolvedOption[];
+}
+
+export const replaceProductCatalogGraph = async (
     em: EntityManager,
     product: ProductEntity,
     command: ReplaceProductCatalogCommand
-): Promise<void> {
+): Promise<void> => {
     await replaceGraph(em, product, CatalogGraph.fromInput(command));
-}
+};
 
-export async function restoreProductCatalogGraph(
+export const restoreProductCatalogGraph = async (
     em: EntityManager,
     product: ProductEntity,
     payload: ProductSnapshotPayload
-): Promise<void> {
+): Promise<void> => {
     await replaceGraph(em, product, CatalogGraph.fromSnapshot(payload));
-}
+};
 
-export async function createProductItem(
+export const createProductItem = async (
     em: EntityManager,
     product: ProductEntity,
     command: CreateProductItemCommand
-): Promise<void> {
+): Promise<void> => {
     await replaceGraph(em, product, CatalogGraphChange.fromProduct(product).withAddedItem(command.item));
-}
+};
 
-export async function updateProductItem(
+export const updateProductItem = async (
     em: EntityManager,
     product: ProductEntity,
     command: UpdateProductItemCommand
-): Promise<void> {
+): Promise<void> => {
     await replaceGraph(em, product, CatalogGraphChange.fromProduct(product).withUpdatedItem(command.item));
-}
+};
 
-export async function deleteProductItem(
+export const deleteProductItem = async (
     em: EntityManager,
     product: ProductEntity,
     command: DeleteProductItemCommand
-): Promise<void> {
+): Promise<void> => {
     await replaceGraph(em, product, CatalogGraphChange.fromProduct(product).withoutItem(command.itemId));
-}
+};
 
-async function replaceGraph(em: EntityManager, product: ProductEntity, graph: CatalogGraph): Promise<void> {
+const replaceGraph = async (em: EntityManager, product: ProductEntity, graph: CatalogGraph): Promise<void> => {
     const categories = await loadCategories(em, graph.categoryIds);
     const resolvedOptions = resolveOptions(product, graph.options);
     const resolvedItems = resolveItems(product, graph.items, graph.requireExistingItems);
@@ -79,26 +100,28 @@ async function replaceGraph(em: EntityManager, product: ProductEntity, graph: Ca
     stageCategories(product);
 
     const selections = product.items.getItems().flatMap((item) => item.optionValues.getItems());
-    product.items.getItems().forEach((item) => (item.optionValues = new Collection(item)));
+    for (const item of product.items.getItems()) {
+        item.optionValues = new Collection(item);
+    }
     if (selections.length > 0) em.remove(selections);
     await em.flush();
 
     removeUnusedOptions(em, product, resolvedOptions);
-    removeUnusedCategoriesAndTags(em, product, resolvedCategories, resolvedTags);
+    removeUnusedCategoriesAndTags({ em, product, categories: resolvedCategories, tags: resolvedTags });
     await em.flush();
 
     applyOptions(em, product, resolvedOptions);
-    applyCategoriesAndTags(em, product, resolvedCategories, resolvedTags);
+    applyCategoriesAndTags({ em, product, categories: resolvedCategories, tags: resolvedTags });
     await em.flush();
 
     applyItems(em, product, resolvedItems);
     await em.flush();
 
-    applyItemSelections(em, product, resolvedItems, resolvedOptions);
+    applyItemSelections({ em, product, resolvedItems, resolvedOptions });
     await em.flush();
-}
+};
 
-async function loadCategories(em: EntityManager, categoryIds: readonly bigint[]): Promise<CategoryEntity[]> {
+const loadCategories = async (em: EntityManager, categoryIds: readonly bigint[]): Promise<CategoryEntity[]> => {
     if (categoryIds.length === 0) return [];
 
     const categories = await em.find(CategoryEntity, {
@@ -111,9 +134,9 @@ async function loadCategories(em: EntityManager, categoryIds: readonly bigint[])
     await populateCategoryAncestors(em, categories);
     const byId = new Map(categories.map((category) => [category.id, category]));
     return categoryIds.map((id) => byId.get(id)!);
-}
+};
 
-function resolveCategories(product: ProductEntity, categories: readonly CategoryEntity[]) {
+const resolveCategories = (product: ProductEntity, categories: readonly CategoryEntity[]) => {
     const currentById = new Map(product.categories.getItems().map((placement) => [placement.category.id, placement]));
     return categories.map((category) => ({
         category,
@@ -121,17 +144,17 @@ function resolveCategories(product: ProductEntity, categories: readonly Category
             currentById.get(category.id) ??
             Object.assign(new ProductCategoryEntity(), { product, category, sequence: 0 }),
     }));
-}
+};
 
-function resolveTags(product: ProductEntity, tags: readonly string[]) {
+const resolveTags = (product: ProductEntity, tags: readonly string[]) => {
     const currentByValue = new Map(product.tags.getItems().map((tag) => [tag.value, tag]));
     return tags.map((value) => ({
         value,
         entity: currentByValue.get(value) ?? Object.assign(new ProductTagEntity(), { product, value, sequence: 0 }),
     }));
-}
+};
 
-function stageItems(product: ProductEntity): void {
+const stageItems = (product: ProductEntity): void => {
     const usedSequences = new Set(product.items.getItems().map(({ sequence }) => sequence));
     const usedSignatures = new Set(product.items.getItems().map(({ optionSignature }) => optionSignature));
     let sequence = MAX_UNSIGNED_INTEGER;
@@ -149,19 +172,19 @@ function stageItems(product: ProductEntity): void {
         } while (usedSignatures.has(item.optionSignature));
         usedSignatures.add(item.optionSignature);
     }
-}
+};
 
-async function stageOptions(
+const stageOptions = async (
     em: EntityManager,
     product: ProductEntity,
     resolved: readonly ResolvedOption[]
-): Promise<void> {
+): Promise<void> => {
     const options = product.options.getItems();
     const incomingKeys = resolved.flatMap(({ input }) => [input.code, input.name]);
     const optionKeys = await unusedStagingKeys(
         options.length,
         async (keys) =>
-            (await collidesWithIncoming(em, 'product_options', incomingKeys, keys)) ||
+            (await collidesWithIncoming({ em, table: 'product_options', incoming: incomingKeys, keys })) ||
             (
                 await em.find(
                     ProductOptionEntity,
@@ -182,7 +205,12 @@ async function stageOptions(
             await unusedStagingKeys(
                 option.values.length,
                 async (keys) =>
-                    (await collidesWithIncoming(em, 'product_option_values', incomingValueKeys, keys)) ||
+                    (await collidesWithIncoming({
+                        em,
+                        table: 'product_option_values',
+                        incoming: incomingValueKeys,
+                        keys,
+                    })) ||
                     (
                         await em.find(
                             ProductOptionValueEntity,
@@ -197,24 +225,19 @@ async function stageOptions(
         );
     }
 
-    options.forEach((option, optionIndex) => {
+    for (const [optionIndex, option] of options.entries()) {
         option.code = optionKeys[optionIndex];
         option.name = optionKeys[optionIndex];
         option.sequence = MAX_UNSIGNED_INTEGER - optionIndex;
-        option.values.getItems().forEach((value, valueIndex) => {
+        for (const [valueIndex, value] of option.values.getItems().entries()) {
             value.code = valueKeys[optionIndex][valueIndex];
             value.name = valueKeys[optionIndex][valueIndex];
             value.sequence = MAX_UNSIGNED_INTEGER - valueIndex;
-        });
-    });
-}
+        }
+    }
+};
 
-async function collidesWithIncoming(
-    em: EntityManager,
-    table: 'product_options' | 'product_option_values',
-    incoming: readonly string[],
-    keys: readonly string[]
-): Promise<boolean> {
+const collidesWithIncoming = async ({ em, table, incoming, keys }: CollidesWithIncomingParams): Promise<boolean> => {
     if (incoming.length === 0) return false;
     // The empty table arm gives bound incoming names the column's MySQL collation.
     const rows: unknown[] = await em
@@ -226,9 +249,12 @@ async function collidesWithIncoming(
             em.getTransactionContext()
         );
     return rows.length > 0;
-}
+};
 
-async function unusedStagingKeys(count: number, exists: (keys: string[]) => Promise<boolean>): Promise<string[]> {
+const unusedStagingKeys = async (
+    count: number,
+    exists: (keys: readonly string[]) => Promise<boolean>
+): Promise<string[]> => {
     if (count === 0) return [];
     let start = 0;
     while (true) {
@@ -236,18 +262,18 @@ async function unusedStagingKeys(count: number, exists: (keys: string[]) => Prom
         if (!(await exists(keys))) return keys;
         start += count;
     }
-}
+};
 
-function stageCategories(product: ProductEntity): void {
-    product.categories.getItems().forEach((placement, index) => {
+const stageCategories = (product: ProductEntity): void => {
+    for (const [index, placement] of product.categories.getItems().entries()) {
         placement.sequence = MAX_UNSIGNED_INTEGER - index;
-    });
-    product.tags.getItems().forEach((tag, index) => {
+    }
+    for (const [index, tag] of product.tags.getItems().entries()) {
         tag.sequence = MAX_UNSIGNED_INTEGER - index;
-    });
-}
+    }
+};
 
-function removeUnusedOptions(em: EntityManager, product: ProductEntity, resolved: readonly ResolvedOption[]): void {
+const removeUnusedOptions = (em: EntityManager, product: ProductEntity, resolved: readonly ResolvedOption[]): void => {
     const retainedOptions = new Set(resolved.map(({ entity }) => entity));
     const retainedValues = new Set(resolved.flatMap(({ values }) => values.map(({ entity }) => entity)));
     const removedValues = product.options
@@ -258,14 +284,9 @@ function removeUnusedOptions(em: EntityManager, product: ProductEntity, resolved
 
     if (removedValues.length > 0) em.remove(removedValues);
     if (removedOptions.length > 0) em.remove(removedOptions);
-}
+};
 
-function removeUnusedCategoriesAndTags(
-    em: EntityManager,
-    product: ProductEntity,
-    categories: readonly { entity: ProductCategoryEntity }[],
-    tags: readonly { entity: ProductTagEntity }[]
-): void {
+const removeUnusedCategoriesAndTags = ({ em, product, categories, tags }: CategoriesAndTagsParams): void => {
     const retainedCategories = new Set(categories.map(({ entity }) => entity));
     const retainedTags = new Set(tags.map(({ entity }) => entity));
     const removedCategories = product.categories.getItems().filter((entity) => !retainedCategories.has(entity));
@@ -273,9 +294,9 @@ function removeUnusedCategoriesAndTags(
 
     if (removedCategories.length > 0) em.remove(removedCategories);
     if (removedTags.length > 0) em.remove(removedTags);
-}
+};
 
-function applyOptions(em: EntityManager, product: ProductEntity, resolved: readonly ResolvedOption[]): void {
+const applyOptions = (em: EntityManager, product: ProductEntity, resolved: readonly ResolvedOption[]): void => {
     for (const { input, entity: option, values } of resolved) {
         Object.assign(option, {
             product,
@@ -302,22 +323,17 @@ function applyOptions(em: EntityManager, product: ProductEntity, resolved: reado
         product,
         resolved.map(({ entity }) => entity)
     );
-}
+};
 
-function applyCategoriesAndTags(
-    em: EntityManager,
-    product: ProductEntity,
-    categories: readonly { category: CategoryEntity; entity: ProductCategoryEntity }[],
-    tags: readonly { value: string; entity: ProductTagEntity }[]
-): void {
-    categories.forEach(({ category, entity }, sequence) => {
+const applyCategoriesAndTags = ({ em, product, categories, tags }: CategoriesAndTagsParams): void => {
+    for (const [sequence, { category, entity }] of categories.entries()) {
         Object.assign(entity, { product, category, sequence });
         em.persist(entity);
-    });
-    tags.forEach(({ value, entity }, sequence) => {
+    }
+    for (const [sequence, { value, entity }] of tags.entries()) {
         Object.assign(entity, { product, value, sequence });
         em.persist(entity);
-    });
+    }
     product.categories = new Collection(
         product,
         categories.map(({ entity }) => entity)
@@ -326,13 +342,15 @@ function applyCategoriesAndTags(
         product,
         tags.map(({ entity }) => entity)
     );
-}
+};
 
-function applyItems(em: EntityManager, product: ProductEntity, resolvedItems: readonly ResolvedItem[]): void {
+const applyItems = (em: EntityManager, product: ProductEntity, resolvedItems: readonly ResolvedItem[]): void => {
     const allItems = product.items.getItems();
     const retainedItems = new Set(resolvedItems.map(({ entity }) => entity));
     const now = new Date();
-    allItems.filter((item) => !retainedItems.has(item)).forEach((item) => item.retire(now));
+    for (const item of allItems.filter((candidate) => !retainedItems.has(candidate))) {
+        item.retire(now);
+    }
 
     for (const { input, entity: item } of resolvedItems) {
         // A retained ID may point at a soft-deleted row of this product; it comes back with its SKU and stock.
@@ -352,14 +370,9 @@ function applyItems(em: EntityManager, product: ProductEntity, resolvedItems: re
         em.persist(item);
     }
     product.items = new Collection(product, [...new Set([...allItems, ...retainedItems])]);
-}
+};
 
-function applyItemSelections(
-    em: EntityManager,
-    product: ProductEntity,
-    resolvedItems: readonly ResolvedItem[],
-    resolvedOptions: readonly ResolvedOption[]
-): void {
+const applyItemSelections = ({ em, product, resolvedItems, resolvedOptions }: ApplyItemSelectionsParams): void => {
     const optionByCode = new Map(resolvedOptions.map((option) => [option.input.code, option]));
 
     for (const { input, entity: item } of resolvedItems) {
@@ -378,9 +391,12 @@ function applyItemSelections(
         item.optionValues = new Collection(item, selections);
         if (selections.length > 0) em.persist(selections);
     }
-}
+};
 
-export async function populateCategoryAncestors(em: EntityManager, categories: CategoryEntity[]): Promise<void> {
+export const populateCategoryAncestors = async (
+    em: EntityManager,
+    categories: readonly CategoryEntity[]
+): Promise<void> => {
     const populatedIds = new Set<bigint>();
     let level = categories;
 
@@ -388,12 +404,14 @@ export async function populateCategoryAncestors(em: EntityManager, categories: C
         const unpopulated = level.filter(({ id }) => !populatedIds.has(id));
         if (unpopulated.length === 0) return;
 
-        unpopulated.forEach(({ id }) => populatedIds.add(id));
+        for (const { id } of unpopulated) {
+            populatedIds.add(id);
+        }
         await em.populate(unpopulated, ['parent'], { refresh: true });
         level = unpopulated.flatMap(({ parent }) => (parent ? [parent] : []));
     }
-}
+};
 
-function hash(value: string): string {
+const hash = (value: string): string => {
     return createHash('sha256').update(value).digest('hex');
-}
+};

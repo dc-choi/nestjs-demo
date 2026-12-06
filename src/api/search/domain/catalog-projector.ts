@@ -15,7 +15,7 @@ const CODE_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const DECIMAL_PATTERN = /^(?:0|[1-9]\d{0,6})(?:\.\d{1,3})?$/;
 const MAX_SIGNED_BIGINT = 9_223_372_036_854_775_807n;
 
-export function projectCatalogProduct(source: CatalogProductProjectionSource): ProductSearchDocument | null {
+export const projectCatalogProduct = (source: CatalogProductProjectionSource): ProductSearchDocument | null => {
     validateProductIdentity(source);
     if (source.status !== 'ACTIVE' || source.deletedAt !== null) return null;
 
@@ -60,9 +60,9 @@ export function projectCatalogProduct(source: CatalogProductProjectionSource): P
         maxPrice: Math.max(...prices),
         items,
     };
-}
+};
 
-function validateProductIdentity(source: CatalogProductProjectionSource): void {
+const validateProductIdentity = (source: CatalogProductProjectionSource): void => {
     toId(source.id, 'productId');
     toId(source.sellerId, 'sellerId');
     if (!Number.isInteger(source.revision) || source.revision < 1 || source.revision > MAX_PRODUCT_REVISION) {
@@ -71,9 +71,9 @@ function validateProductIdentity(source: CatalogProductProjectionSource): void {
     if (Number.isNaN(source.updatedAt.getTime())) {
         throw new CatalogProjectionError(`Product ${source.id} has an invalid updatedAt value`);
     }
-}
+};
 
-function projectItem(item: CatalogProductProjectionSource['items'][number]): ProductSearchItemDocument {
+const projectItem = (item: CatalogProductProjectionSource['items'][number]): ProductSearchItemDocument => {
     if (!Number.isInteger(item.sequence) || item.sequence < 0) {
         throw new CatalogProjectionError(`Item ${item.id} has invalid sequence ${item.sequence}`);
     }
@@ -101,32 +101,38 @@ function projectItem(item: CatalogProductProjectionSource['items'][number]): Pro
         isTaxFree: item.isTaxFree,
         optionTokens,
     };
-}
+};
 
-function parsePrice(value: string, itemId: bigint): number {
+const parsePrice = (value: string, itemId: bigint): number => {
     if (!DECIMAL_PATTERN.test(value)) {
         throw new CatalogProjectionError(`Item ${itemId} has invalid totalPrice ${value}`);
     }
     return Number(value);
-}
+};
 
-function isVisibleCategory({ isActive, deletedAt }: { isActive: boolean; deletedAt: Date | null }): boolean {
+const isVisibleCategory = ({
+    isActive,
+    deletedAt,
+}: {
+    readonly isActive: boolean;
+    readonly deletedAt: Date | null;
+}): boolean => {
     return isActive && deletedAt === null;
-}
+};
 
 /**
  * Each hidden ancestor is skipped on its own: a visible ancestor above a hidden middle category stays in the
  * filter path, so filtering by the upper category still finds the product.
  */
-function collectAncestorSlugs(categories: CatalogCategoryProjectionSource[]): string[] {
+const collectAncestorSlugs = (categories: readonly CatalogCategoryProjectionSource[]): string[] => {
     const slugs = new Set<string>();
     for (const category of categories) {
         for (const ancestor of category.ancestors) if (isVisibleCategory(ancestor)) slugs.add(ancestor.slug);
     }
     return [...slugs];
-}
+};
 
-function toId(value: bigint, field: string): string {
+const toId = (value: bigint, field: string): string => {
     if (value < 1n || value > MAX_SIGNED_BIGINT) throw new CatalogProjectionError(`${field} is outside signed BIGINT`);
     return value.toString();
-}
+};

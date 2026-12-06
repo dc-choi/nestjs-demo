@@ -7,10 +7,10 @@ import {
 import { CatalogIndexManager } from '~/api/search/infrastructure/catalog-index.manager.js';
 import { OpenSearchConfig } from '~/infra/opensearch/opensearch.config.js';
 
-describe('Search outbox worker', () => {
+describe('검색 outbox worker', () => {
     afterEach(() => vi.useRealTimers());
 
-    it('does not poll when the worker is disabled', async () => {
+    it('worker가 비활성화되어 있으면 polling하지 않는다', async () => {
         vi.useFakeTimers();
         const drainUntilEmpty = vi.fn();
         const hasAlias = vi.fn();
@@ -27,7 +27,7 @@ describe('Search outbox worker', () => {
         expect(hasAlias).not.toHaveBeenCalled();
     });
 
-    it('waits for an in-flight poll before shutting down', async () => {
+    it('종료 전에 진행 중인 polling이 끝나기를 기다린다', async () => {
         vi.useFakeTimers();
         let completePoll!: (result: {
             claimed: number;
@@ -71,7 +71,7 @@ describe('Search outbox worker', () => {
         expect(drainUntilEmpty).toHaveBeenCalledTimes(1);
     });
 
-    it('aborts a stuck poll and bounds the shutdown wait', async () => {
+    it('멈춘 polling을 중단하고 종료 대기 시간을 제한한다', async () => {
         vi.useFakeTimers();
         let signal: AbortSignal | undefined;
         const drainUntilEmpty = vi.fn((options: { signal: AbortSignal }) => {
@@ -103,7 +103,7 @@ describe('Search outbox worker', () => {
         expect(shutdownFinished).toBe(true);
     });
 
-    it('waits without claiming rows, then starts after the write alias exists', async () => {
+    it('행을 선점하지 않고 기다리다가 write alias가 생기면 시작한다', async () => {
         vi.useFakeTimers();
         const drainUntilEmpty = vi.fn(async () => ({
             claimed: 0,

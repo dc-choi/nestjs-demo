@@ -4,7 +4,7 @@ import { CatalogRebuildService } from '~/api/search/application/catalog-rebuild.
 import { CatalogAnalyzer } from '~/api/search/domain/catalog-analyzer.js';
 import { SearchMaintenanceAppModule } from '~/search-maintenance-app.module.js';
 
-async function main(): Promise<void> {
+const main = async (): Promise<void> => {
     const options = parseArguments(process.argv.slice(2));
     const app = await NestFactory.createApplicationContext(SearchMaintenanceAppModule, {
         logger: ['error', 'warn', 'log'],
@@ -15,16 +15,18 @@ async function main(): Promise<void> {
     } finally {
         await app.close();
     }
-}
+};
 
-function parseArguments(values: string[]): {
+const parseArguments = (
+    values: readonly string[]
+): {
     buildId?: string;
     batchSize?: number;
     analyzer?: CatalogAnalyzer;
     activate?: boolean;
     evaluationAlias?: string;
     resumeMaintenance?: boolean;
-} {
+} => {
     const options: {
         buildId?: string;
         batchSize?: number;
@@ -56,13 +58,13 @@ function parseArguments(values: string[]): {
         index += 2;
     }
     return options;
-}
+};
 
-function usageError(): Error {
+const usageError = (): Error => {
     return new Error(
         'Usage: search-rebuild [--build-id <id>] [--batch-size <1..500>] [--analyzer standard|nori] [--no-activate] [--evaluation-alias <alias>] [--resume-maintenance]'
     );
-}
+};
 
 void main().catch((error: unknown) => {
     const message = error instanceof Error ? error.message : 'Unknown search rebuild error';
